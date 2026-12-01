@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Natural Language Processing 6 post read</title>
+<meta name="description" content="Memory for machines: recurrent neural networks for text classification in PyTorch">
+<style>
+:root{
+  --paper:#EDEFF2; --paper-2:#F8F9FA; --sand:#DDE0E4; --sand-2:#B8BDC4;
+  --ink:#1B1E23; --ink-2:#484E57; --forest:#A3161F; --deep:#5C0E15; --moss:#B3202A; --sage:#C4C9CF; --mint:#F2DADB; --amber:#2F343B;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L","Book Antiqua",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --rail:230px; --wide:1000px; --prose:700px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:18px;line-height:1.68;-webkit-font-smoothing:antialiased}
+a{color:var(--forest)}
+:focus-visible{outline:3px solid var(--moss);outline-offset:2px;border-radius:3px}
+h1,h2,h3,h4{font-family:var(--serif);line-height:1.12;margin:0;color:var(--deep);letter-spacing:-.01em}
+p{margin:0 0 1em}
+code,kbd,pre{font-family:var(--mono)}
+code{font-size:.86em;background:var(--sand);padding:.08em .38em;border-radius:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--forest);color:var(--paper);padding:8px 14px;z-index:99;border-radius:4px}
+.skip:focus{left:8px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--deep);color:var(--paper);padding:clamp(40px,7vw,88px) 24px clamp(40px,6vw,72px)}
+.hero-in{max-width:1180px;margin:0 auto}
+.hero h1{color:var(--paper);font-size:clamp(2.4rem,6vw,4.7rem);font-weight:700;line-height:1;max-width:17ch;letter-spacing:-.025em}
+.hero .sub{font-size:clamp(1.15rem,2.2vw,1.55rem);color:var(--sage);margin:22px 0 0;max-width:34ch;line-height:1.3}
+.hero .lead{max-width:60ch;margin:26px 0 0;color:#E6E8EB;font-size:1.05rem}
+.strip-wrap{margin-top:44px;border-top:1px solid #B3202A;padding-top:22px}
+.strip-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px;font-family:var(--sans);font-size:.9rem;color:var(--sage)}
+.seg{display:inline-flex;border:1.5px solid var(--sage);border-radius:6px;overflow:hidden}
+.seg button{font:600 .9rem var(--sans);background:transparent;color:var(--paper);border:0;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.seg button+button{border-left:1.5px solid var(--sage)}
+.strip{display:flex;flex-wrap:wrap;gap:8px;min-height:110px;align-content:flex-start}
+.strip .tile{font-size:clamp(1rem,2.1vw,1.45rem);padding:7px 13px}
+.strip-note{font-family:var(--sans);font-size:.92rem;color:#D5D9DE;margin:14px 0 0;max-width:62ch;min-height:3em}
+
+/* tiles = typeset slugs */
+.tile{display:inline-block;font-family:var(--mono);font-size:.92rem;line-height:1.25;padding:3px 9px;background:var(--paper-2);color:var(--ink);border:1px solid var(--forest);border-radius:3px;box-shadow:0 2px 0 var(--sand-2);white-space:pre-wrap;word-break:break-word}
+.tile.changed{background:var(--forest);color:var(--paper);border-color:var(--forest);box-shadow:0 2px 0 var(--deep)}
+.tile.gone{background:var(--sand);color:#4A5058;border-style:dashed;border-color:var(--ink-2);text-decoration:line-through;box-shadow:none}
+.tile.punct{background:transparent;box-shadow:none}
+.tile.keep{background:var(--mint)}
+.tile.warn{border-color:var(--amber);color:var(--amber);background:#D2D6DB}
+.hero .tile{border-color:var(--sage);box-shadow:0 2px 0 #3A0709}
+.hero .tile.punct{color:var(--sage);border-color:var(--moss)}
+.hero .tile.gone{background:#7A1A22;color:#D5D9DE;border-color:var(--sage)}
+.hero .tile.changed{background:var(--sage);color:var(--deep);border-color:var(--sage)}
+.enter{animation:drop .42s cubic-bezier(.2,.8,.3,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-10px) rotate(-1.2deg)}to{opacity:1;transform:none}}
+
+/* ---------- layout ---------- */
+.shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);max-width:1320px;margin:0 auto;gap:0 40px;padding:0 24px}
+.rail{position:sticky;top:0;align-self:start;height:100vh;padding:34px 0;overflow:auto;font-family:var(--sans)}
+.rail h2{font:700 .95rem var(--sans);color:var(--deep);margin-bottom:12px;letter-spacing:0}
+.rail ol{list-style:none;margin:0;padding:0;counter-reset:s}
+.rail li{counter-increment:s}
+.rail a{display:flex;gap:10px;padding:7px 10px;margin-left:-10px;border-radius:5px;font-size:.88rem;line-height:1.3;text-decoration:none;color:var(--ink-2)}
+.rail a::before{content:counter(s);font-weight:700;min-width:1.2em;color:var(--moss)}
+.rail a:hover{background:var(--sand)}
+.rail a[aria-current="true"]{background:var(--forest);color:var(--paper)}
+.rail a[aria-current="true"]::before{color:var(--sage)}
+.prog{height:4px;background:var(--sand);border-radius:2px;margin:18px 0 0;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--moss)}
+.mtoc{display:none;font-family:var(--sans);background:var(--sand);padding:10px 24px;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--sand-2)}
+.mtoc summary{font-weight:700;cursor:pointer;color:var(--deep)}
+.mtoc ol{margin:10px 0 4px;padding-left:1.3em;font-size:.95rem}
+main{min-width:0;padding-bottom:60px}
+section.s{padding:64px 0 8px}
+section.s+section.s{border-top:1px solid var(--sand-2)}
+.s-head{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:baseline;max-width:var(--prose);margin-bottom:26px}
+.s-head .n{font:700 clamp(2.6rem,6vw,4.4rem)/1 var(--serif);color:#9DA3AB}
+.s-head h2{font-size:clamp(1.8rem,3.6vw,2.7rem)}
+.s-head p{grid-column:2;margin:6px 0 0;color:var(--ink-2);font-size:1.05rem}
+.prose{max-width:var(--prose)}
+.prose h3{font-size:1.4rem;margin:2em 0 .5em}
+.prose ul,.prose ol{padding-left:1.2em}
+.prose li{margin:.35em 0}
+.wide{max-width:var(--wide)}
+.ui{font-family:var(--sans)}
+
+/* outcomes */
+.outcomes{max-width:var(--prose);margin:0 0 6px;padding:0;list-style:none;counter-reset:o}
+.outcomes li{counter-increment:o;display:grid;grid-template-columns:2.2rem 1fr;gap:4px 8px;padding:12px 0;border-top:1px solid var(--sand-2)}
+.outcomes li::before{content:counter(o);font:700 1.2rem var(--serif);color:var(--moss)}
+.pre-s{padding-top:44px}
+
+/* callouts */
+.call{max-width:var(--prose);border-left:5px solid var(--forest);background:var(--mint);padding:16px 20px;margin:26px 0;border-radius:0 8px 8px 0}
+.call p:last-child{margin-bottom:0}
+.call strong.t{display:block;font-family:var(--sans);font-size:.95rem;margin-bottom:4px;color:var(--deep)}
+.call.warn{border-color:var(--amber);background:#D2D6DB}
+.call.warn strong.t{color:var(--amber)}
+.call.big{background:var(--forest);color:var(--paper);border-color:var(--sage);font-size:1.3rem;line-height:1.4}
+.call.big strong.t{color:var(--sage)}
+.fig{max-width:520px;margin:22px 0}
+.fig img{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--sand-2)}
+
+/* labs */
+.lab{background:var(--sand);border:1px solid var(--sand-2);border-radius:12px;margin:30px 0;max-width:var(--wide);overflow:hidden}
+.lab>header{background:var(--forest);color:var(--paper);padding:12px 20px;font-family:var(--sans);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.lab>header b{font-size:1rem}
+.lab>header span{font-size:.88rem;color:#F2D6D8}
+.lab .body{padding:20px}
+.lab label.f{display:block;font:600 .88rem var(--sans);margin-bottom:6px;color:var(--deep)}
+.lab textarea,.lab input[type=text]{width:100%;font:1rem/1.45 var(--mono);padding:10px 12px;border:1.5px solid var(--forest);border-radius:6px;background:var(--paper-2);color:var(--ink);resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.chip{font:600 .84rem var(--sans);padding:6px 12px;border-radius:999px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--forest);cursor:pointer}
+.chip:hover{background:var(--mint)}
+.chip[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 4px;font-family:var(--sans);font-size:.92rem}
+.opts label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.opts input{width:18px;height:18px;accent-color:var(--forest)}
+.opts fieldset{border:0;padding:0;margin:0;display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.opts legend{font-weight:700;color:var(--deep);padding:0;margin-right:6px;float:left}
+.steps{margin:18px 0 0;display:grid;gap:0;border:1px solid var(--sand-2);border-radius:8px;overflow:hidden;background:var(--paper-2)}
+.step{display:grid;grid-template-columns:210px 1fr;gap:4px 16px;padding:10px 14px;border-top:1px solid var(--sand)}
+.step:first-child{border-top:0}
+.step .k{font:600 .86rem var(--sans);color:var(--ink-2)}
+.step .k small{display:block;font-weight:400;color:var(--moss)}
+.step .v{font-family:var(--mono);font-size:.92rem;word-break:break-word;white-space:pre-wrap}
+.step.off .v{color:#5A6068;font-style:italic;font-family:var(--sans)}
+.step.chg .k::after{content:" changed";font-weight:700;color:var(--forest)}
+.out{margin-top:16px;padding:14px 16px;background:var(--paper-2);border-radius:8px;border:1.5px solid var(--forest)}
+.out h4{font:700 .95rem var(--sans);margin-bottom:8px}
+.out .tiles{display:flex;flex-wrap:wrap;gap:7px}
+.empty{font:italic .95rem var(--sans);color:var(--ink-2)}
+.sig{margin:16px 0 0;display:grid;gap:8px}
+.sig div{display:flex;gap:10px;align-items:flex-start;font:.92rem/1.4 var(--sans);padding:9px 12px;border-radius:7px;background:var(--paper-2);border:1px solid var(--sand-2)}
+.sig .ic{font-weight:800;min-width:1.4em;text-align:center}
+.sig .ok .ic{color:var(--moss)}
+.sig .bad{background:#D2D6DB;border-color:var(--amber)}
+.sig .bad .ic{color:var(--amber)}
+.tbl{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:.92rem;background:var(--paper-2)}
+.tbl th,.tbl td{border:1px solid var(--sand-2);padding:8px 12px;text-align:left;vertical-align:top}
+.tbl th{background:var(--forest);color:var(--paper);font-weight:600}
+.tbl tbody th{background:var(--mint);color:var(--deep)}
+.tbl td.m,.tbl code{font-family:var(--mono)}
+.tw{overflow-x:auto;max-width:var(--wide);margin:22px 0;border-radius:8px}
+.tw .tbl{min-width:560px}
+.mini{font:.88rem/1.45 var(--sans);color:var(--ink-2);margin-top:12px}
+
+/* stepper */
+.stepper{max-width:var(--wide);margin:30px 0;border:1px solid var(--sand-2);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+.stepper .rail6{display:grid;grid-template-columns:repeat(6,1fr);background:var(--sand);border-bottom:1px solid var(--sand-2)}
+.stepper .rail6 button{font:600 .88rem var(--sans);padding:14px 6px;border:0;border-right:1px solid var(--sand-2);background:transparent;color:var(--ink-2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.stepper .rail6 button:last-child{border-right:0}
+.stepper .rail6 button b{font:700 1.2rem var(--serif);color:var(--moss)}
+.stepper .rail6 button[aria-selected="true"]{background:var(--forest);color:var(--paper)}
+.stepper .rail6 button[aria-selected="true"] b{color:var(--sage)}
+.stepper .pane{padding:22px 24px}
+.stepper .pane h3{font-size:1.5rem;margin-bottom:6px}
+.stepper .ba{display:grid;gap:12px;margin-top:16px}
+.stepper .ba .row{display:grid;grid-template-columns:70px 1fr;gap:12px;align-items:start}
+.stepper .ba .lbl{font:700 .85rem var(--sans);color:var(--moss);padding-top:4px}
+.stepper .tiles{display:flex;flex-wrap:wrap;gap:6px}
+.stepper .note{font:.92rem/1.45 var(--sans);color:var(--ink-2);margin-top:16px;padding-top:12px;border-top:1px dashed var(--sand-2)}
+.stepper .nav{display:flex;justify-content:space-between;padding:0 24px 20px}
+.btn{font:700 .9rem var(--sans);background:var(--forest);color:var(--paper);border:0;border-radius:6px;padding:9px 16px;cursor:pointer}
+.btn:hover{background:var(--moss)}
+.btn.ghost{background:transparent;color:var(--forest);border:1.5px solid var(--forest)}
+.btn.ghost:hover{background:var(--mint)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+
+/* inbox annotate */
+.inbox{display:grid;gap:14px;max-width:var(--wide);margin:26px 0}
+.msg{background:var(--paper-2);border:1px solid var(--sand-2);border-radius:10px;padding:14px 18px;font-size:1.12rem;line-height:1.9}
+.msg .who{display:block;font:600 .8rem var(--sans);color:var(--moss);line-height:1.2;margin-bottom:2px}
+.hl{font:inherit;color:inherit;background:var(--mint);border:0;border-bottom:3px solid var(--forest);padding:0 2px;cursor:pointer;border-radius:2px}
+.hl.noise{background:var(--sand);border-bottom:3px dotted var(--ink-2)}
+.hl[aria-expanded="true"]{background:var(--forest);color:var(--paper);border-bottom-color:var(--forest)}
+.hl:hover{filter:brightness(.96)}
+.hl.dim{opacity:.28}
+.detail{max-width:var(--wide);min-height:92px;border:1.5px solid var(--forest);border-radius:10px;padding:14px 18px;background:var(--paper-2);font-family:var(--sans);font-size:.95rem}
+.detail b{font-family:var(--serif);font-size:1.1rem;display:block;margin-bottom:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font:.88rem var(--sans);margin:6px 0 0;align-items:center}
+.legend .hl{cursor:default;padding:1px 8px}
+
+/* nltk vs spacy */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:var(--wide);margin:26px 0}
+.vs .col{border:1.5px solid var(--forest);border-radius:12px;padding:18px;background:var(--paper-2)}
+.vs h3{font-size:1.25rem}
+.vs .sub{font:.88rem var(--sans);color:var(--ink-2);margin:2px 0 14px}
+.toolrow{display:flex;flex-wrap:wrap;gap:8px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.flow .arr{font-weight:800;color:var(--moss)}
+.flow .box{font:600 .85rem var(--mono);padding:6px 10px;border-radius:5px;background:var(--forest);color:var(--paper)}
+.attrs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+
+/* code */
+details.code{max-width:var(--wide);margin:18px 0;border:1px solid var(--sand-2);border-radius:10px;background:var(--paper-2);overflow:hidden}
+details.code>summary{font:700 .92rem var(--sans);padding:11px 16px;cursor:pointer;background:var(--sand);color:var(--deep)}
+details.code pre{margin:0;padding:16px;overflow:auto;font-size:.84rem;line-height:1.55;background:var(--deep);color:#ECEEF0}
+details.code .res{padding:12px 16px;border-top:1px solid var(--sand-2);font:.84rem/1.5 var(--mono);background:var(--mint);white-space:pre-wrap;overflow:auto}
+details.code .res b{font:700 .85rem var(--sans);display:block;margin-bottom:4px}
+.tabs{max-width:var(--wide);margin:26px 0;border:1px solid var(--sand-2);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+.tabs [role=tablist]{display:flex;flex-wrap:wrap;background:var(--sand);border-bottom:1px solid var(--sand-2)}
+.tabs [role=tab]{font:700 .92rem var(--sans);padding:12px 20px;border:0;background:transparent;color:var(--ink-2);cursor:pointer;border-right:1px solid var(--sand-2)}
+.tabs [role=tab][aria-selected="true"]{background:var(--forest);color:var(--paper)}
+.tabs [role=tabpanel]{padding:20px 22px}
+.tabs [role=tabpanel] pre{margin:12px 0 0;padding:14px;border-radius:8px;overflow:auto;font-size:.84rem;line-height:1.55;background:var(--deep);color:#ECEEF0}
+.tabs [role=tabpanel] .res{margin-top:10px;padding:10px 14px;background:var(--mint);border-radius:8px;font:.84rem/1.5 var(--mono);white-space:pre-wrap}
+
+/* quiz */
+.quiz{max-width:var(--prose);margin:34px 0;border:2px solid var(--forest);border-radius:12px;background:var(--paper-2);overflow:hidden}
+.quiz .qh{background:var(--forest);color:var(--paper);font:700 .92rem var(--sans);padding:9px 18px}
+.quiz .qb{padding:18px 20px}
+.quiz .q{font-size:1.1rem;margin:0 0 14px}
+.quiz .opt{display:flex;gap:12px;width:100%;text-align:left;font:1rem/1.4 var(--serif);padding:11px 14px;margin:0 0 8px;border:1.5px solid var(--sage);background:var(--paper);border-radius:8px;cursor:pointer;color:var(--ink)}
+.quiz .opt:hover:not([disabled]){background:var(--mint);border-color:var(--forest)}
+.quiz .opt .mk{font:700 .95rem var(--sans);min-width:1.5em;color:var(--moss)}
+.quiz .opt.right{background:var(--mint);border:2px solid var(--forest)}
+.quiz .opt.wrong{background:#D2D6DB;border:2px solid var(--amber)}
+.quiz .opt[disabled]{cursor:default}
+.quiz .fb{margin-top:12px;font-size:1rem;display:none}
+.quiz .fb.show{display:block}
+.quiz .fb b{font-family:var(--sans)}
+
+/* accordion */
+.acc{max-width:var(--prose);margin:20px 0}
+.acc details{border:1px solid var(--sand-2);border-radius:10px;background:var(--paper-2);margin-bottom:10px;overflow:hidden}
+.acc summary{font:700 1.05rem var(--serif);padding:14px 18px;cursor:pointer;color:var(--deep)}
+.acc details[open] summary{background:var(--mint);border-bottom:1px solid var(--sand-2)}
+.acc .ans{padding:14px 18px}
+.acc .ans p:last-child{margin-bottom:0}
+.acc .why{font:.92rem var(--sans);color:var(--ink-2);border-top:1px dashed var(--sand-2);padding-top:10px;margin-top:10px}
+
+/* task lens */
+.lens{max-width:var(--wide);margin:26px 0;border:1px solid var(--sand-2);border-radius:12px;overflow:hidden;background:var(--paper-2)}
+.lens .pane{padding:20px 24px}
+.lens h3{font-size:1.3rem;margin-bottom:6px}
+.keepdrop{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.keepdrop>div{border-radius:8px;padding:12px 14px;font:.92rem/1.45 var(--sans)}
+.keepdrop .k{background:var(--mint);border:1px solid var(--forest)}
+.keepdrop .d{background:var(--sand);border:1px dashed var(--ink-2)}
+.keepdrop b{display:block;margin-bottom:4px}
+.keepdrop ul{margin:0;padding-left:1.1em}
+.copy{margin-top:8px}
+pre.prompt{white-space:pre-wrap;font:.9rem/1.55 var(--mono);background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;padding:14px 16px;max-width:var(--prose);margin:14px 0 8px}
+.check{list-style:none;padding:0;margin:12px 0;max-width:var(--prose);font-family:var(--sans)}
+.check li{margin:8px 0}
+.check label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{width:19px;height:19px;margin-top:2px;accent-color:var(--forest)}
+.check input:checked+span{text-decoration:line-through;color:var(--ink-2)}
+
+/* wrap */
+.can{max-width:var(--prose);list-style:none;padding:0;font-family:var(--sans)}
+.can li{padding:11px 0 11px 34px;border-top:1px solid var(--sand-2);position:relative}
+.can li::before{content:"✓";position:absolute;left:4px;top:10px;font-weight:800;color:var(--moss)}
+.next{max-width:var(--wide);background:var(--deep);color:var(--paper);border-radius:14px;padding:28px 30px;margin:34px 0}
+.next h3{color:var(--paper);font-size:1.6rem}
+.next p{color:#E6E8EB}
+.next .q{font-style:italic;font-size:1.15rem;color:var(--paper);border-left:4px solid var(--sage);padding-left:16px;margin:16px 0}
+.next .tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.next .tile{border-color:var(--sage)}
+
+footer.site{background:var(--deep);color:var(--paper);padding:34px 24px;margin-top:40px}
+footer.site .in{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-family:var(--sans)}
+footer.site b{font:700 1.2rem var(--serif)}
+footer.site span{color:var(--sage);font-size:.9rem}
+
+@media (max-width:1100px){
+  .shell{display:block;padding:0 20px}
+  .rail{display:none}
+  .mtoc{display:block}
+}
+@media (max-width:760px){
+  body{font-size:17px}
+  .vs,.keepdrop{grid-template-columns:1fr}
+  .step{grid-template-columns:1fr}
+  .stepper .rail6{grid-template-columns:repeat(6,minmax(84px,1fr));overflow-x:auto}
+  .stepper .rail6 button{font-size:.78rem;padding:10px 4px}
+  .stepper .ba .row{grid-template-columns:1fr;gap:2px}
+  .s-head{grid-template-columns:1fr}
+  .s-head p{grid-column:1}
+  .s-head .n{font-size:2.4rem}
+  .lab .body,.stepper .pane{padding:16px}
+}
+
+.lens [role=tabpanel].pane{padding:20px 24px}
+
+/* ---------- session 2 additions ---------- */
+.ann{display:flex;flex-wrap:wrap;gap:18px 6px;align-items:flex-end;padding:4px 0}
+.acol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.acol .lbl{font:700 .72rem var(--sans);min-height:1.2em;color:var(--moss);white-space:nowrap}
+.hero .acol .lbl{color:var(--sage)}
+.grp{display:inline-flex;flex-direction:column;border-bottom:4px solid var(--forest);padding-bottom:5px;margin:0 3px}
+.hero .grp{border-color:var(--sage)}
+.grp .in{display:flex;gap:6px;align-items:flex-end}
+.grp .cap{font:700 .74rem var(--sans);text-align:center;color:var(--forest);margin-top:6px}
+.hero .grp .cap{color:var(--sage)}
+.grp.ent{border-bottom-style:double;border-bottom-width:6px}
+.tile.head{background:var(--forest);color:var(--paper);border-color:var(--forest)}
+.tile.sel{outline:3px solid var(--deep);outline-offset:2px}
+button.tile{cursor:pointer;font-family:var(--mono)}
+button.tile.dim,.dim{opacity:.3}
+.pos-btn{border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+.dattr{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.dattr div{background:var(--paper);border:1px solid var(--sand-2);border-radius:6px;padding:8px 10px;font:.86rem/1.3 var(--sans)}
+.dattr b{display:block;font:700 .76rem var(--sans);color:var(--moss);margin-bottom:2px}
+.dattr span{font-family:var(--mono);word-break:break-word}
+.dattr small{display:block;color:var(--ink-2);font-size:.76rem;margin-top:2px}
+.depwrap{overflow-x:auto;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:6px}
+.depwrap svg{display:block;margin:0 auto}
+.depwrap text{font-family:var(--mono)}
+.dg{cursor:pointer}
+.dg:focus-visible{outline:none}
+.dg:focus-visible .tw{stroke:var(--deep);stroke-width:3}
+.tw{fill:var(--paper);stroke:var(--forest);stroke-width:1.3}
+.dg.sel .tw{fill:var(--forest)}
+.dg.sel .tt{fill:var(--paper)}
+.tt{fill:var(--ink);font-size:15px}
+.pl{fill:var(--moss);font:700 11px var(--sans)}
+.arc{fill:none;stroke:var(--ink-2);stroke-width:1.6}
+.arc.hi{stroke:var(--forest);stroke-width:3}
+.arc.lo{opacity:.25}
+.al{fill:var(--ink);font:700 11px var(--sans);paint-order:stroke;stroke:var(--paper-2);stroke-width:4px}
+.al.hi{fill:var(--forest)}
+.ah{fill:var(--ink-2)}
+.ah.hi{fill:var(--forest)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:var(--wide);margin:24px 0}
+.cmp>div{border:1.5px solid var(--forest);border-radius:12px;padding:16px;background:var(--paper-2)}
+.cmp h4{font:700 1rem var(--sans);margin-bottom:8px;color:var(--deep)}
+.nest{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:flex-start;border:2px solid var(--forest);border-radius:8px;padding:18px 8px 8px;position:relative;font-family:var(--mono);font-size:.9rem}
+.nest>b,.nest .nest>b{position:absolute;top:2px;left:8px;font:700 .68rem var(--sans);color:var(--forest)}
+.nest .nest{border-color:var(--moss);background:var(--mint)}
+.nest .nest .nest{background:var(--paper)}
+.mat{overflow:auto;max-height:480px;border:1px solid var(--sand-2);border-radius:8px;background:var(--paper-2)}
+.mat table{border-collapse:separate;border-spacing:0;font:.82rem var(--sans);width:max-content;min-width:100%}
+.mat th,.mat td{padding:0;border-bottom:1px solid var(--sand);border-right:1px solid var(--sand);text-align:center}
+.mat thead th{position:sticky;top:0;background:var(--forest);color:var(--paper);padding:7px 8px;z-index:2;font-family:var(--mono);font-weight:600}
+.mat tbody th{position:sticky;left:0;background:var(--sand);padding:7px 10px;text-align:left;z-index:1;font:700 .8rem var(--sans);color:var(--deep);white-space:nowrap}
+.mat thead th:first-child{left:0;z-index:3}
+.mat td button{display:block;width:100%;min-width:52px;border:0;background:transparent;padding:8px 6px;font:.8rem var(--mono);color:var(--ink);cursor:pointer}
+.mat td button:hover{outline:2px solid var(--forest);outline-offset:-2px}
+.mat td button[aria-pressed="true"]{outline:3px solid var(--deep);outline-offset:-3px;font-weight:700}
+.mat td.z button{color:#8A9099}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:110px 1fr 108px;gap:10px;align-items:center;font:.84rem var(--sans)}
+.bar .t{font-family:var(--mono);text-align:right}
+.bar .tr{background:var(--sand);height:16px;border-radius:3px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--forest)}
+.bar .n{color:var(--ink-2)}
+.explain{margin-top:14px;padding:14px 16px;background:var(--paper-2);border:1.5px solid var(--forest);border-radius:8px;font:.92rem/1.55 var(--sans)}
+.explain code{font-size:.86rem}
+.explain .eq{font-family:var(--mono);font-size:.88rem;display:block;margin:4px 0;padding:6px 10px;background:var(--sand);border-radius:5px;overflow-x:auto}
+.formula{max-width:var(--prose);margin:18px 0;padding:16px 20px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;font-size:1.1rem}
+.formula i{font-style:italic}
+.cloud{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;justify-content:center;padding:22px 14px;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;min-height:120px}
+.cloud span{line-height:1.05;font-family:var(--serif);font-weight:700}
+.cloud-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cloud-pair h4{font:700 .92rem var(--sans);margin-bottom:6px}
+.cloud-pair .src{font:italic 1rem var(--serif);margin:0 0 8px}
+.flow6{max-width:var(--prose);list-style:none;margin:0;padding:0;counter-reset:f}
+.flow6 li{counter-increment:f;display:grid;grid-template-columns:2.4rem 1fr;gap:2px 10px;padding:12px 0;border-top:1px solid var(--sand-2)}
+.flow6 li::before{content:counter(f);grid-row:span 2;font:700 1.5rem var(--serif);color:var(--forest)}
+.flow6 b{font-family:var(--sans)}
+.flow6 span{color:var(--ink-2);font-family:var(--sans);font-size:.95rem}
+.reveal{margin:10px 0 0}
+.reveal .rv{margin-top:14px;display:none}
+.reveal .rv.show{display:block}
+.tbl td.c{text-align:center}
+@media (max-width:760px){.cmp,.cloud-pair{grid-template-columns:1fr}.bar{grid-template-columns:84px 1fr 80px}}
+.lab .seg,.lens .seg{border-color:var(--forest)}
+.lab .seg button{color:var(--forest)}
+.lab .seg button[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.lab .seg button+button{border-left-color:var(--forest)}
+.hero .chip{border-color:var(--sage);background:transparent;color:var(--paper);text-align:left}
+.hero .chip:hover{background:#7A1A22}
+.hero .chip[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.hero .tile.head{background:var(--sage);color:var(--deep);border-color:var(--sage)}
+.hero .acol .tile,.hero .grp .tile{font-size:clamp(.95rem,1.8vw,1.25rem);padding:6px 11px}
+
+/* ---------- session 3 additions ---------- */
+.vt{display:flex;flex-wrap:wrap;gap:16px 6px;align-items:flex-end;padding:4px 0}
+.vt .acol .lbl{font:700 .74rem var(--sans);color:var(--ink-2);min-height:1.2em}
+.hero .vt .acol .lbl{color:var(--sage)}
+.tile.vpos{background:var(--mint);border-color:var(--forest);color:var(--deep);box-shadow:0 2px 0 var(--forest)}
+.tile.vneg{background:var(--amber);border-color:var(--amber);color:var(--paper);box-shadow:0 2px 0 var(--ink)}
+.hero .tile.vpos{background:var(--paper);color:var(--deep);border-color:var(--paper);box-shadow:0 2px 0 #B3202A}
+.hero .tile.vneg{background:#1B1E23;color:var(--paper);border-color:var(--sage);box-shadow:0 2px 0 #000}
+.hero .tile.vneu{background:transparent;color:var(--sage);border-color:var(--sage);box-shadow:none}
+.vt .acol .lbl.p::before{content:"+";font-weight:800}
+.vt .acol .lbl.n::before{content:"\2212";font-weight:800}
+
+/* compound meter */
+.meter{margin:40px 8px 44px;position:relative;font-family:var(--sans)}
+.meter .trk{display:flex;height:18px;border-radius:9px;overflow:hidden;border:1.5px solid var(--ink-2);background:var(--paper-2)}
+.meter .z{display:flex;align-items:center;font:700 .72rem var(--sans);letter-spacing:.02em;padding:0 10px;color:var(--ink-2);white-space:nowrap;overflow:hidden}
+.meter .z.neg{flex:0 0 47.5%;background:repeating-linear-gradient(135deg,#C9CDD3 0 6px,#B8BDC4 6px 12px)}
+.meter .z.neu{flex:0 0 5%;background:var(--paper-2);border-left:1.5px solid var(--ink-2);border-right:1.5px solid var(--ink-2);padding:0}
+.meter .z.pos{flex:1;background:var(--mint);justify-content:flex-end;color:var(--deep)}
+.meter .mk{position:absolute;top:-30px;transform:translateX(-50%);transition:left .25s ease;text-align:center;pointer-events:none}
+.meter .mk b{display:block;background:var(--ink);color:var(--paper);font:700 .8rem var(--mono);padding:2px 8px;border-radius:4px;white-space:nowrap}
+.meter .mk::after{content:"";display:block;margin:0 auto;width:0;height:0;border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+.meter .ticks{display:flex;justify-content:space-between;font:.74rem var(--sans);color:var(--ink-2);margin-top:6px}
+.meter .mid{position:absolute;left:50%;top:22px;transform:translateX(-50%);font:.72rem var(--sans);color:var(--ink-2);margin-top:6px;pointer-events:none;background:transparent}
+.hero .meter{margin-top:34px}
+.hero .meter .trk{border-color:var(--sage)}
+.hero .meter .ticks,.hero .meter .mid{color:var(--sage)}
+.hero .meter .mk b{background:var(--paper);color:var(--deep)}
+.hero .meter .mk::after{border-top-color:var(--paper)}
+
+/* pos/neu/neg stack */
+.stack{display:flex;height:34px;border-radius:7px;overflow:hidden;border:1.5px solid var(--ink-2);font:700 .8rem var(--mono)}
+.stack>div{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;white-space:nowrap;transition:flex-basis .25s}
+.stack .sp{background:var(--forest);color:var(--paper)}
+.stack .sn{background:var(--sage);color:var(--ink)}
+.stack .sg{background:repeating-linear-gradient(135deg,var(--amber) 0 6px,#3F454D 6px 12px);color:var(--paper)}
+.stack-key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;font:.84rem var(--sans);color:var(--ink-2)}
+.stack-key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid var(--ink-2)}
+.stack-key .kp i{background:var(--forest)}.stack-key .kn i{background:var(--sage)}.stack-key .kg i{background:var(--amber)}
+
+.verdict{display:inline-flex;align-items:center;gap:8px;font:700 1rem var(--sans);padding:6px 14px;border-radius:999px;border:2px solid var(--ink);background:var(--paper-2)}
+.verdict.Positive{background:var(--mint);border-color:var(--forest);color:var(--deep)}
+.verdict.Negative{background:var(--amber);border-color:var(--amber);color:var(--paper)}
+.verdict.Neutral{background:var(--sand);color:var(--ink)}
+.rowflex{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:20px 0 14px}
+.big{font:700 2rem/1 var(--mono);color:var(--deep)}
+.big small{display:block;font:600 .74rem var(--sans);color:var(--ink-2);margin-top:4px}
+.lab textarea{min-height:64px}
+.wt{width:100%;border-collapse:collapse;font:.88rem var(--sans);margin-top:14px;background:var(--paper-2)}
+.wt th,.wt td{border:1px solid var(--sand-2);padding:6px 10px;text-align:left;vertical-align:top}
+.wt th{background:var(--sand);color:var(--deep)}
+.wt td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
+.wt td .tag{display:inline-block;font:700 .72rem var(--sans);background:var(--mint);border:1px solid var(--forest);color:var(--deep);border-radius:4px;padding:0 6px;margin:0 4px 2px 0}
+.wt tr.zero td{color:#5A6068}
+.hint{font:.86rem/1.45 var(--sans);color:var(--ink-2);margin:10px 0 0}
+
+/* cue explorer bars */
+.cue{display:grid;gap:7px;margin-top:14px}
+.cue .r{display:grid;grid-template-columns:minmax(150px,1.2fr) 3fr 70px;gap:10px;align-items:center;font:.86rem var(--sans)}
+.cue .nm b{display:block}
+.cue .nm span{color:var(--ink-2);font-size:.78rem}
+.cue .tr{position:relative;height:20px;background:var(--sand);border-radius:4px}
+.cue .tr::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.cue .tr i{position:absolute;top:0;bottom:0;background:var(--forest)}
+.cue .tr i.neg{background:repeating-linear-gradient(135deg,var(--amber) 0 5px,#3F454D 5px 10px)}
+.cue .v{font:700 .86rem var(--mono);text-align:right}
+.cue .r button{all:unset;cursor:pointer;display:contents}
+.cue .r[aria-pressed="true"] .nm b{color:var(--forest);text-decoration:underline}
+
+/* plane */
+.plane{width:100%;max-width:640px;height:auto;display:block;margin:12px 0}
+.plane text{font-family:var(--sans)}
+.plane .ax{stroke:var(--ink-2);stroke-width:1.2}
+.plane .gr{stroke:var(--sand-2);stroke-width:1}
+.plane .q{font-size:11px;fill:var(--ink-2)}
+.plane .pt circle{fill:var(--forest);stroke:var(--paper);stroke-width:2}
+.plane .pt text{fill:var(--paper);font-size:11px;font-weight:700;text-anchor:middle}
+.plane .you circle{fill:none;stroke:var(--ink);stroke-width:3.5}.plane .you text{fill:var(--ink);font-size:10px;font-weight:700;text-anchor:middle}
+.plane .pt.sel circle{stroke:var(--ink);stroke-width:3}
+.plane .pt{cursor:pointer}
+
+/* emotion grid */
+.emo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:var(--wide);margin:22px 0}
+.emo button{font:700 .98rem var(--sans);padding:14px 10px;border:1.5px solid var(--forest);border-radius:10px;background:var(--paper-2);color:var(--deep);cursor:pointer;text-align:center}
+.emo button:hover{background:var(--mint)}
+.emo button[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.emo button.sent{border-style:dashed;background:var(--sand)}
+.emo button.sent[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
+.emo-detail{max-width:var(--wide);margin:-6px 0 22px;padding:14px 18px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;font:.95rem/1.5 var(--sans);min-height:3.2em}
+.emo-detail .tiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+mark.m{background:var(--mint);color:var(--deep);border-bottom:3px solid var(--forest);padding:0 2px;border-radius:2px;font-weight:600}
+.catrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.cat{font:700 .72rem var(--sans);padding:1px 8px;border-radius:999px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--deep)}
+.cat.s{border-style:dashed;background:var(--sand)}
+.lexgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.lexgrid div{background:var(--paper);border:1px solid var(--sand-2);border-radius:6px;padding:7px 10px;font:.84rem/1.35 var(--sans)}
+.lexgrid b{font-family:var(--mono);display:block}
+.bar.click{cursor:pointer}
+.bar.click[aria-pressed="true"] .t{font-weight:800;color:var(--forest)}
+.bar.click{all:unset;box-sizing:border-box;display:grid;grid-template-columns:110px 1fr 108px;gap:10px;align-items:center;font:.84rem var(--sans);cursor:pointer;padding:2px 4px;border-radius:5px;width:100%}
+.bar.click:hover{background:var(--mint)}
+.bar.click:focus-visible{outline:3px solid var(--moss)}
+.bar.click[aria-pressed="true"]{background:var(--mint);outline:1.5px solid var(--forest)}
+
+/* afinn diverging */
+.dv{display:grid;gap:6px;margin-top:12px}
+.dv .r{display:grid;grid-template-columns:110px 1fr 40px;gap:10px;align-items:center;font:.86rem var(--sans)}
+.dv .r .t{font-family:var(--mono);text-align:right}
+.dv .tr{position:relative;height:22px;background:var(--sand);border-radius:4px;background-image:linear-gradient(90deg,transparent calc(10% - 1px),var(--sand-2) calc(10% - 1px) 10%,transparent 10% calc(20% - 1px),var(--sand-2) calc(20% - 1px) 20%,transparent 20% calc(30% - 1px),var(--sand-2) calc(30% - 1px) 30%,transparent 30% calc(40% - 1px),var(--sand-2) calc(40% - 1px) 40%,transparent 40% calc(60% - 1px),var(--sand-2) calc(60% - 1px) 60%,transparent 60% calc(70% - 1px),var(--sand-2) calc(70% - 1px) 70%,transparent 70% calc(80% - 1px),var(--sand-2) calc(80% - 1px) 80%,transparent 80% calc(90% - 1px),var(--sand-2) calc(90% - 1px) 90%,transparent 90%)}
+.dv .tr::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.dv .tr i{position:absolute;top:0;bottom:0}
+.dv .tr i.p{background:var(--forest)}
+.dv .tr i.n{background:repeating-linear-gradient(135deg,var(--amber) 0 5px,#3F454D 5px 10px)}
+.dv .v{font:700 .86rem var(--mono)}
+.dv .axis{display:grid;grid-template-columns:110px 1fr 40px;gap:10px;font:.72rem var(--sans);color:var(--ink-2)}
+.dv .axis div{display:flex;justify-content:space-between}
+.sumline{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:16px;align-items:flex-end}
+.rep{display:flex;gap:4px;align-items:center}
+
+/* disagreement matrix */
+.dm{width:100%;border-collapse:collapse;font:.9rem var(--sans);background:var(--paper-2)}
+.dm th,.dm td{border:1px solid var(--sand-2);padding:9px 10px;text-align:center;vertical-align:middle}
+.dm thead th{background:var(--forest);color:var(--paper)}
+.dm tbody th{text-align:left;background:var(--mint);color:var(--deep);font-weight:600;min-width:210px}
+.dm td{font-weight:700;white-space:nowrap}
+.dm td small{display:block;font:500 .74rem var(--mono);color:inherit;opacity:.85}
+.dm td.up{background:var(--mint);color:var(--deep)}
+.dm td.dn{background:var(--amber);color:var(--paper)}
+.dm td.eq{background:var(--sand);color:var(--ink)}
+.dm tr.dis th::after{content:"Tools disagree";font:700 .72rem var(--sans);color:var(--forest);display:block}
+.dm tr.agr th::after{content:"Tools agree";font:700 .72rem var(--sans);color:var(--ink-2);display:block}
+.fourup{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.fourup>div{background:var(--paper-2);border:1.5px solid var(--forest);border-radius:10px;padding:12px 14px;font:.88rem/1.4 var(--sans)}
+.fourup h4{font:700 1rem var(--sans);margin-bottom:6px}
+.fourup .kv{font:700 1.15rem var(--mono);color:var(--deep)}
+.fourup .arrow{font:700 .84rem var(--sans);margin-top:6px}
+.choice{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.choice button{font:700 .92rem var(--sans);padding:9px 16px;border-radius:8px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--forest);cursor:pointer}
+.choice button:hover{background:var(--mint)}
+.choice button[aria-pressed="true"]{background:var(--forest);color:var(--paper)}
+.promptbox{max-width:var(--prose);margin:16px 0;border:1.5px solid var(--forest);border-radius:10px;background:var(--paper-2);overflow:hidden}
+.promptbox .ph{display:flex;justify-content:space-between;align-items:center;background:var(--sand);padding:8px 14px;font:700 .88rem var(--sans);color:var(--deep)}
+.promptbox pre{margin:0;padding:14px 16px;white-space:pre-wrap;font:.9rem/1.55 var(--sans);background:transparent}
+.tasks{max-width:var(--prose);margin:14px 0;padding-left:1.3em}
+.tasks li{margin:6px 0}
+.keepin{max-width:var(--prose);margin:22px 0;border:1.5px solid var(--amber);background:#D2D6DB;border-radius:10px;padding:14px 18px}
+.keepin ul{margin:6px 0 0;padding-left:1.2em;font:.95rem/1.5 var(--sans)}
+.keepin strong.t{font:700 .95rem var(--sans);color:var(--amber)}
+.behav{max-width:var(--wide);display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:22px 0;padding:0;list-style:none}
+.behav li{border:1.5px solid var(--forest);border-radius:12px;background:var(--paper-2);padding:14px 16px;font:.95rem/1.45 var(--sans)}
+.behav li b{display:block;font:700 1rem var(--serif);color:var(--deep);margin-bottom:4px}
+.takeaways{max-width:var(--prose);counter-reset:k;padding:0;list-style:none;margin:16px 0}
+.takeaways li{counter-increment:k;display:grid;grid-template-columns:2.2rem 1fr;padding:11px 0;border-top:1px solid var(--sand-2)}
+.takeaways li::before{content:counter(k);font:700 1.2rem var(--serif);color:var(--moss)}
+.two3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;max-width:var(--wide);margin:22px 0}
+.two3>div{border:1.5px solid var(--forest);border-radius:12px;background:var(--paper-2);padding:16px}
+.two3 h4{font:700 1.05rem var(--sans);margin-bottom:6px;color:var(--deep)}
+.two3 .mark{font:700 .8rem var(--sans);display:inline-block;padding:2px 10px;border-radius:999px;margin-bottom:8px;border:1.5px solid var(--forest);background:var(--mint)}
+.classify{display:grid;gap:12px;max-width:var(--wide)}
+.classify .row{display:grid;grid-template-columns:1fr auto;gap:10px 18px;align-items:center;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:10px;padding:12px 16px}
+.classify .row .fbk{grid-column:1/-1;font:.9rem var(--sans);color:var(--ink-2);min-height:0}
+.classify q{font:600 1.02rem var(--mono);quotes:none}
+.hero .strip-wrap .chips .chip{background:transparent;color:var(--paper);border-color:var(--sage)}
+.hero .strip-wrap .chips .chip[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.scale3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font:.84rem var(--sans)}
+.scale3>div{background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:8px 12px}
+.scale3 b{font-family:var(--mono)}
+@media (max-width:900px){.fourup{grid-template-columns:1fr 1fr}.two3{grid-template-columns:1fr}.emo{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:600px){.fourup{grid-template-columns:1fr}.cue .r{grid-template-columns:1fr 70px}.cue .r .tr{grid-column:1/-1;order:3}.dv .r,.dv .axis{grid-template-columns:84px 1fr 34px}.classify .row{grid-template-columns:1fr}.scale3{grid-template-columns:1fr}.bar.click{grid-template-columns:84px 1fr 80px}.dm tbody th{min-width:150px}}
+
+/* ---------- session 4 additions ---------- */
+:root{--t0:#A3161F;--t1:#2F343B;--t2:#B8BDC4;--t3:#F2DADB}
+.t0{background:var(--t0);color:#fff}
+.t1{background:repeating-linear-gradient(135deg,#2F343B 0 6px,#454B54 6px 12px);color:#fff}
+.t2{background:var(--t2);color:var(--ink)}
+.t3{background:var(--t3);color:var(--deep);box-shadow:inset 0 0 0 1.5px var(--forest)}
+.tpill{display:inline-block;font:700 .74rem var(--mono);padding:1px 8px;border-radius:999px;margin-right:4px}
+.thl{border-radius:3px;padding:0 3px;font-weight:700}
+.thl.sound{background:var(--mint);color:var(--deep);border-bottom:3px solid var(--forest)}
+.thl.tuning{background:var(--amber);color:var(--paper);border-bottom:3px solid var(--ink)}
+.thl.price{background:var(--sand);color:var(--ink);border-bottom:3px double var(--ink)}
+.revs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:16px 0}
+.revs blockquote{margin:0;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 10px 10px 0;padding:14px 18px;font:1.12rem/1.65 var(--serif)}
+.revs blockquote small{display:block;font:700 .76rem var(--sans);color:var(--ink-2);margin-bottom:6px}
+.hero .revs blockquote{background:rgba(255,255,255,.08);border-color:var(--paper);color:var(--paper)}
+.hero .revs blockquote small{color:var(--sage)}
+.hero .thl.sound{background:var(--paper);color:var(--deep);border-bottom-color:#B3202A}
+.hero .thl.tuning{background:#1B1E23;color:var(--paper);border-bottom-color:var(--sage)}
+.hero .thl.price{background:transparent;color:var(--paper);border-bottom-color:var(--sage)}
+.hero .chip.th{border-color:var(--sage);color:var(--paper);background:transparent}
+.hero .chip.th[aria-pressed="true"]{background:var(--paper);color:var(--deep)}
+.kv2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.kv2>div{background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:10px 14px;font:.82rem var(--sans);color:var(--ink-2)}
+.kv2 b{display:block;font:700 1.25rem var(--mono);color:var(--deep)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:12px 0}
+.hist{display:flex;align-items:flex-end;gap:6px;height:170px;border-bottom:2px solid var(--ink);padding:0 4px;margin-top:8px}
+.hist button,.hist div.b{all:unset;box-sizing:border-box;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font:700 .78rem var(--mono);gap:3px}
+.hist button{cursor:pointer}
+.hist i{display:block;width:100%;background:var(--forest);border-radius:3px 3px 0 0;min-height:2px}
+.hist button:hover i{background:var(--moss)}
+.hist button[aria-pressed="true"] i{background:var(--ink)}
+.hist button:focus-visible{outline:3px solid var(--moss)}
+.hlab{display:flex;gap:6px;padding:4px 4px 0;font:.74rem var(--sans);color:var(--ink-2)}
+.hlab span{flex:1;text-align:center}
+.rtab{width:100%;border-collapse:collapse;font:.86rem var(--sans);background:var(--paper-2)}
+.rtab th,.rtab td{border:1px solid var(--sand-2);padding:6px 10px;text-align:left;vertical-align:top}
+.rtab th{background:var(--sand);color:var(--deep)}
+.rtab td.m{font-family:var(--mono);white-space:nowrap}
+.scrollbox{max-height:420px;overflow:auto;border:1px solid var(--sand-2);border-radius:8px}
+.pipe{display:grid;gap:8px;margin-top:14px}
+.pipe .st{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:8px;padding:10px 14px}
+.pipe .st .no{font:700 1.2rem var(--serif);color:var(--moss)}
+.pipe .st b{display:block;font:700 .9rem var(--sans);margin-bottom:3px}
+.pipe .st .v{font:.92rem/1.7 var(--mono);word-break:break-word}
+.pipe .st .v s{background:var(--sand);color:#5A6068;padding:0 4px;border-radius:3px;text-decoration-thickness:2px}
+.pipe .st .v em{font-style:normal;background:var(--mint);border-bottom:2px solid var(--forest);padding:0 4px;border-radius:3px}
+.kwic{display:grid;gap:6px;margin-top:12px}
+.kwic .r{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:baseline;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:6px;padding:7px 12px;font:.9rem var(--mono)}
+.kwic .l{text-align:right;color:var(--ink-2)}.kwic .c{font-weight:800;color:var(--forest);background:var(--mint);padding:0 6px;border-radius:3px}
+.kwic .r small{grid-column:1/-1;font:600 .74rem var(--sans);color:var(--ink-2)}
+.postok{display:flex;flex-wrap:wrap;gap:12px 6px;margin-top:12px}
+.postok .acol .lbl{font:700 .7rem var(--mono);color:var(--ink-2)}
+.tile.kept{background:var(--forest);color:var(--paper);border-color:var(--forest)}
+.tile.drop{background:transparent;color:#5A6068;border-style:dashed;text-decoration:line-through}
+.stk{display:flex;height:30px;border-radius:6px;overflow:hidden;border:1.5px solid var(--ink-2);font:700 .74rem var(--mono)}
+.stk>div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;min-width:0}
+.dtab{width:100%;border-collapse:collapse;font:.84rem var(--sans)}
+.dtab td{padding:5px 8px;border-bottom:1px solid var(--sand-2);vertical-align:middle}
+.dtab td.id{font:700 .8rem var(--mono);width:34px}
+.dtab td.tk{width:32%;color:var(--ink-2);font:.8rem var(--mono)}
+.dtab tr.sel td{background:var(--mint)}
+.dtab button{all:unset;cursor:pointer;display:block;width:100%}
+.dtab button:focus-visible{outline:3px solid var(--moss)}
+.tkey{display:flex;flex-wrap:wrap;gap:6px 14px;font:.82rem var(--sans);margin:10px 0 0}
+.map{width:100%;max-width:420px;height:auto;display:block}
+.map .bub{cursor:pointer}
+.map .bub circle{stroke:var(--ink);stroke-width:2}
+.map .bub text{font:700 13px var(--mono);text-anchor:middle;pointer-events:none}
+.map .bub.sel circle{stroke-width:5}
+.map .ax{stroke:var(--sand-2);stroke-width:1}
+.exgrid{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:24px;align-items:start}
+.sliders{display:grid;gap:10px;margin:12px 0}
+.sliders label{display:grid;grid-template-columns:90px 1fr 56px;gap:10px;align-items:center;font:700 .86rem var(--sans)}
+.sliders input[type=range]{width:100%;accent-color:var(--forest)}
+.sliders output{font:700 .86rem var(--mono);text-align:right}
+.dirdocs{display:grid;gap:8px;margin-top:12px}
+.drawn{display:flex;flex-wrap:wrap;gap:8px 6px;margin-top:12px}
+.drawn .acol .lbl{font:700 .7rem var(--mono);color:var(--ink-2)}
+.wflow{counter-reset:w;display:grid;gap:10px;margin:18px 0;padding:0;list-style:none;max-width:var(--wide)}
+.wflow li{counter-increment:w;display:grid;grid-template-columns:2.4rem 1fr;gap:10px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 10px 10px 0;padding:10px 16px;font:.98rem/1.45 var(--sans)}
+.wflow li::before{content:counter(w);font:700 1.5rem var(--serif);color:var(--moss)}
+.wflow li a{color:var(--deep);font-weight:700}
+.tinyhint{font:.8rem var(--sans);color:var(--ink-2)}
+.mixbar{max-width:560px;margin:14px 0}
+@media (max-width:900px){.cols2,.exgrid{grid-template-columns:1fr}.dtab td.tk{display:none}.kwic .r{grid-template-columns:1fr}.kwic .l{text-align:left}}
+@media (max-width:600px){.sliders label{grid-template-columns:70px 1fr 48px}.pipe .st{grid-template-columns:26px 1fr}}
+.op{border-radius:3px;padding:0 3px;font-weight:700}
+.op.p{background:var(--mint);color:var(--deep);border-bottom:3px solid var(--forest)}
+.op.p::before{content:"\25B2 ";font-size:.7em}
+.op.n{background:var(--amber);color:var(--paper);border-bottom:3px solid var(--ink)}
+.op.n::before{content:"\25BC ";font-size:.7em}
+.verd{max-width:var(--prose);margin:10px 0 0;font:.95rem/1.5 var(--sans)}
+.hero .strip-note{color:var(--sage)}
+select{max-width:100%;font:.92rem var(--sans);padding:8px 10px;border:1.5px solid var(--forest);border-radius:8px;background:var(--paper-2);color:var(--ink)}
+@media (max-width:600px){.bars .bar[style*="190px"]{grid-template-columns:70px 1fr 110px!important}}
+
+/* ---------- session 5 additions ---------- */
+.eq{max-width:var(--prose);margin:18px 0;padding:14px 20px;background:var(--paper-2);border:1px solid var(--sand-2);border-left:5px solid var(--forest);border-radius:0 8px 8px 0;font:italic 1.18rem/1.5 var(--serif);overflow-x:auto;white-space:nowrap}
+.eq .u{font-style:normal}
+.eq sub,.eq sup{font-size:.7em;line-height:0}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .2em}
+.fr>span:first-child{border-bottom:1.5px solid var(--ink);padding:0 .3em}
+.fr>span:last-child{padding:0 .3em}
+.eqs{max-width:var(--prose);font:.95rem/1.5 var(--sans);color:var(--ink-2);margin:-8px 0 18px}
+.eqs b{color:var(--deep)}
+.plot{display:block;width:100%;height:auto;background:var(--paper-2);border:1px solid var(--sand-2);border-radius:10px}
+.plot text{font:12px var(--sans);fill:var(--ink-2)}
+.plot .lbl{font:700 13px var(--sans);fill:var(--ink)}
+.plot .gr{stroke:var(--sand);stroke-width:1}
+.plot .ax{stroke:var(--sand-2);stroke-width:1.5}
+.plot .pt{cursor:pointer}
+.plot .pt:focus-visible{outline:none}
+.plot .pt:focus-visible .ring{stroke:var(--moss);stroke-width:3}
+.plot .ring{fill:none;stroke:transparent}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:820px){.split{grid-template-columns:1fr}.cmp,.two3{grid-template-columns:1fr}}
+.mx{border-collapse:collapse;font:.9rem var(--sans);margin:6px 0}
+.mx th,.mx td{border:1px solid var(--sand-2);padding:6px 10px;text-align:center;min-width:44px}
+.mx thead th{background:var(--forest);color:var(--paper)}
+.mx tbody th{background:var(--mint);color:var(--deep);text-align:left}
+.mx td.h0{color:var(--ink-2)}
+.mx td.h1{background:#E9C6C8}.mx td.h2{background:#D98E93;color:#1B1E23;font-weight:700}
+.mx td.sel{outline:3px solid var(--deep);outline-offset:-3px}
+.mx td.v{font-family:var(--mono)}
+.mx td.self{background:var(--sand);color:var(--ink-2)}
+.mx.sim td.hi{background:var(--forest);color:var(--paper);font-weight:700}
+.mx.sim td.mid{background:#E9C6C8}
+.sl{display:grid;grid-template-columns:230px 1fr 64px;gap:8px 12px;align-items:center;font:.9rem var(--sans);margin:6px 0}
+.sl label{font-weight:600;color:var(--deep)}
+.sl output{font-family:var(--mono);text-align:right}
+.sl input[type=range]{width:100%;accent-color:var(--forest)}
+@media (max-width:560px){.sl{grid-template-columns:1fr 56px}.sl label{grid-column:1/-1}}
+.calc{margin-top:14px;border:1.5px solid var(--forest);border-radius:8px;background:var(--paper-2);font:.92rem/1.5 var(--sans)}
+.calc div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:8px 14px;border-top:1px solid var(--sand-2)}
+.calc div:first-child{border-top:0}
+.calc span{color:var(--ink-2)}
+.calc b{font-family:var(--mono);color:var(--deep);text-align:right}
+.calc .res2{background:var(--forest);color:var(--paper)}
+.calc .res2 span,.calc .res2 b{color:var(--paper)}
+.shift{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;font:.92rem var(--sans)}
+.shift b{font-family:var(--mono)}
+.tree{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+.tree text{font:13px var(--sans);fill:var(--ink)}
+.tree .nd{fill:var(--paper-2);stroke:var(--ink-2);stroke-width:1.5}
+.tree .lf{fill:var(--sand);stroke:var(--ink-2);stroke-width:1.5}
+.tree .path{stroke:var(--forest);stroke-width:4}
+.tree .edge{stroke:var(--sand-2);stroke-width:2.5}
+.tree .hit rect{fill:var(--forest);stroke:var(--deep);stroke-width:2}
+.tree .hit text{fill:var(--paper);font-weight:700}
+.tree .pl{font:700 12px var(--mono);fill:var(--deep)}
+.scale{display:grid;gap:10px;margin-top:10px}
+.scale .r{display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;font:.9rem var(--sans)}
+.scale .r b{color:var(--deep)}
+.scale .tr{background:var(--sand);height:20px;border-radius:4px;overflow:hidden;position:relative}
+.scale .tr i{display:block;height:100%;min-width:3px;background:var(--forest)}
+.scale .r:nth-child(2) .tr i{background:var(--amber)}
+.scale .r:nth-child(3) .tr i{background:repeating-linear-gradient(45deg,var(--moss) 0 6px,#E9C6C8 6px 12px)}
+.scale .n{font-family:var(--mono);text-align:right}
+@media (max-width:560px){.scale .r{grid-template-columns:1fr 100px}.scale .r b{grid-column:1/-1}}
+.win{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.win button.tile{cursor:pointer}
+.win .tile.cen{background:var(--deep);color:var(--paper);border-color:var(--deep);box-shadow:0 2px 0 var(--ink)}
+.win .tile.ctx{background:var(--mint);border-color:var(--forest);border-width:2px}
+.win .tile.out{opacity:.6}
+.pairs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.pairs .pr{font:.9rem var(--mono);background:var(--paper-2);border:1px solid var(--forest);border-radius:4px;padding:3px 9px}
+.pairs .pr i{font-style:normal;color:var(--forest);font-weight:700}
+.dir2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+@media (max-width:700px){.dir2{grid-template-columns:1fr}}
+.dir2>div{border:1.5px solid var(--forest);border-radius:10px;background:var(--paper-2);padding:12px 14px}
+.dir2 h4{font:700 .95rem var(--sans);margin-bottom:6px;color:var(--deep)}
+.kpi{display:flex;flex-wrap:wrap;gap:10px 26px;margin:12px 0 0;font:.92rem var(--sans)}
+.kpi b{font:700 1.5rem var(--serif);color:var(--deep);display:block;line-height:1.1}
+.kpi small{color:var(--ink-2)}
+.rk{display:grid;gap:8px;margin-top:10px}
+.rk .r{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font:.9rem var(--sans)}
+.rk .r .tr{background:var(--sand);height:18px;border-radius:3px;overflow:hidden}
+.rk .r .tr i{display:block;height:100%;background:var(--forest)}
+.rk .r.neg .tr i{background:repeating-linear-gradient(45deg,var(--amber) 0 5px,var(--sand-2) 5px 10px)}
+.rk .r b{font-family:var(--mono);font-weight:700}
+.rk .r .nm{font-weight:700;color:var(--deep)}
+.rk .r .nm small{display:block;font:.72rem var(--sans);color:var(--ink-2);font-weight:400}
+.pt5 td.sim{font-family:var(--mono);font-weight:700;white-space:nowrap}
+.pt5 .sb{display:block;height:6px;background:var(--forest);border-radius:3px;margin-top:3px}
+.ptabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ptabs button{font:700 .86rem var(--sans);padding:8px 12px;border:1.5px solid var(--forest);background:var(--paper-2);color:var(--forest);border-radius:6px;cursor:pointer;text-align:left}
+.ptabs button[aria-selected="true"]{background:var(--forest);color:var(--paper)}
+.ppane{border:1px solid var(--sand-2);border-radius:10px;background:var(--paper-2);padding:16px 18px}
+.ppane h3{font-size:1.2rem;margin-bottom:6px}
+.legend2{display:flex;flex-wrap:wrap;gap:6px 18px;font:.84rem var(--sans);color:var(--ink-2);margin:8px 0}
+select{max-width:100%}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:900px}
+@media (max-width:700px){.hero-grid{grid-template-columns:1fr}}
+.hero input[type=text]{width:100%;font:1rem/1.4 var(--mono);padding:10px 12px;border:1.5px solid var(--sage);border-radius:6px;background:#2B0A0E;color:#fff}
+.hero input[type=text]:focus-visible{outline:3px solid #fff}
+.split>*,.dir2>*{min-width:0}.lab .body{min-width:0}
+.hero .tile.keep{background:#F2DADB;color:#1B1E23}
+.hero .tile.warn{background:#fff;color:#A3161F;border-color:#fff;font-weight:700}
+.hero .kpi small{color:#D5D8DC}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero" id="top">
+  <div class="hero-in">
+    <h1>Natural Language Processing 6 post read</h1>
+    <p class="sub">Memory for machines: recurrent neural networks for text classification in PyTorch</p>
+    <p class="lead">Two sentences, the same three words. A bag-of-words model sees them as identical. Change the sentences and compare what a model that ignores order sees with what a reader sees.</p>
+    <div class="strip-wrap">
+      <div id="heroLab"></div>
+    </div>
+  </div>
+</header>
+
+<div class="mtoc"><details><summary>Contents</summary><ol id="mtocList"></ol></details></div>
+
+<div class="shell">
+<nav class="rail" aria-label="Sections">
+  <h2>Contents</h2>
+  <ol id="railList"></ol>
+  <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+</nav>
+
+<main id="main">
+
+<section class="s pre-s" id="intro" aria-label="Overview and learning objectives">
+  <div class="prose">
+    <h2 style="font-size:1.7rem;margin-bottom:10px">What you will be able to do</h2>
+    <p>Maya now works in a digital newsroom. After learning semantic search and Word2Vec in the last session, she can represent words as vectors. The newsroom has a new problem: classify each incoming item as <em>business, sport, politics</em> or <em>technology</em>. Word meaning matters, but so does the order in which words arrive. Today she builds a model that reads text one token at a time and carries a memory forward.</p>
+  </div>
+  <ol class="outcomes">
+    <li>Explain why a bag-of-words MLP cannot capture word order.</li>
+    <li>Describe how an RNN updates a hidden state token by token, and why its weights are shared across time.</li>
+    <li>State the shapes of the RNN weight matrices and count a model's parameters.</li>
+    <li>Explain the forward pass, categorical cross-entropy and Backpropagation Through Time (BPTT).</li>
+    <li>Distinguish many-to-one, many-to-many and bidirectional RNNs.</li>
+    <li>Build, train and evaluate a many-to-one PyTorch <code>nn.RNN</code> on BBC News, then save and reload it.</li>
+  </ol>
+  <div class="call"><strong class="t">From Word2Vec to RNNs</strong><p>Word2Vec taught us how to represent individual words as dense vectors. An RNN consumes a sequence of those representations in order, updating a hidden state as it reads. The last session answered &ldquo;what does this word mean in context?&rdquo; This one asks &ldquo;what does this sequence mean as it unfolds?&rdquo;</p></div>
+  <div class="call warn"><strong class="t">About the data and the outputs</strong><p>The code lab uses the BBC News dataset from Hugging Face (<code>SetFit/bbc-news</code>): five categories, real article text and labels. BBC article content remains subject to BBC copyright and the dataset's stated usage restrictions. Training logs, test metrics and predictions on this page are the outputs printed by the lesson's run. The lesson stresses that results may vary and are not a benchmark.</p></div>
+</section>
+
+<!-- 1 -->
+<section class="s" id="s1" data-title="The newsroom challenge">
+  <div class="s-head"><span class="n">1</span><h2>Business case: the newsroom challenge</h2><p>Route each item to the right feed.</p></div>
+  <div class="prose">
+    <p>Thousands of headlines arrive from different desks. Editors need each one routed to the right recommendation feed. A reader who follows football should not receive a business headline just because both contain the word <em>team</em>. Can we automate the first classification step?</p>
+  </div>
+  <div class="two3" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+    <div><span class="mark">Business</span><p>&ldquo;Markets hit a new high after investor optimism&rdquo;</p></div>
+    <div><span class="mark">Sport</span><p>&ldquo;India wins the final after a dramatic chase&rdquo;</p></div>
+    <div><span class="mark">Politics</span><p>&ldquo;Parliament debates the new education bill&rdquo;</p></div>
+    <div><span class="mark">Tech</span><p>&ldquo;Chipmaker announces a faster AI processor&rdquo;</p></div>
+  </div>
+  <div class="prose">
+    <p><strong>Dataset fields.</strong> A headline/text field and a category/label field. In a BBC-style CSV the category may be named <code>category</code> and the text <code>text</code>; inspect the actual column names before training. The <em>category distribution</em> is the number of records in each label. It matters because an imbalanced dataset can make accuracy misleading.</p>
+    <p>Try it: set how much of the data is Business and see what a model that always answers &ldquo;Business&rdquo; scores.</p>
+  </div>
+  <div class="lab" id="accLab"></div>
+  <div class="acc">
+    <details><summary>If 80% of headlines were Business, why could a model with 80% accuracy still be poor?</summary><div class="ans"><p>It could predict Business for every headline and still ignore the other categories. We should inspect class counts and use a confusion matrix, per-class precision/recall or macro-F1.</p></div></details>
+  </div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/127/original/download_%2827%29.png?1795581519" alt="Illustration of the newsroom headline-classification problem" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+</section>
+
+<!-- 2 -->
+<section class="s" id="s2" data-title="Why an MLP falls short">
+  <div class="s-head"><span class="n">2</span><h2>Why a traditional MLP falls short</h2><p>Order is information.</p></div>
+  <div class="prose">
+    <p>A feed-forward MLP usually receives a fixed-size feature vector. If we represent text as a bag of words, we record which words occur, but the original order is lost. Compare &ldquo;Dog bites man&rdquo; and &ldquo;Man bites dog&rdquo;. A bag-of-words representation can be identical for both even though their meanings differ.</p>
+    <p>Text is sequential: the position and order of tokens carry information, and earlier words can influence how later words should be interpreted.</p>
+  </div>
+  <div class="lab" id="bowLab"></div>
+  <div class="prose">
+    <p>An MLP can still work with engineered sequence features or flattened token positions, but it does not naturally maintain a state that is updated token by token. A recurrent network is designed to process ordered inputs while reusing the same recurrent parameters at each time step.</p>
+  </div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/128/original/download_%2828%29.png?1795581563" alt="Illustration of bag-of-words losing word order" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Check yourself: why sequence models are needed</h3>
+  <div class="acc">
+    <details><summary>What information does a bag-of-words representation lose?</summary><div class="ans"><p>It does not preserve the original order of tokens.</p></div></details>
+    <details><summary>Why can two differently ordered sentences receive the same bag-of-words representation?</summary><div class="ans"><p>They can contain the same words with the same counts even though their meanings differ.</p></div></details>
+  </div>
+  <div class="quiz" data-quiz="q1"></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">AI activity: expose the order problem</h3>
+  <div class="prose"><p>Paste the prompt into an AI assistant. Check whether it correctly identifies the lost subject&ndash;verb&ndash;object relationship, and ask it to revise any explanation that claims the two sentences have different bag-of-words counts. (Try the pair in the lab above first.)</p></div>
+  <div class="promptbox"><div class="ph"><span>Prompt 1</span><button class="btn ghost" type="button" data-copy="p1">Copy prompt</button></div><pre id="p1">Explain why a bag-of-words model may confuse "The team defeated the champion" and "The champion defeated the team". Show the token set for both, explain what information is lost, and suggest one evaluation question a data scientist should ask before trusting the classifier.</pre></div>
+</section>
+
+<!-- 3 -->
+<section class="s" id="s3" data-title="A model with running memory">
+  <div class="s-head"><span class="n">3</span><h2>Introduction to RNNs: a model with a running memory</h2><p>Read one token, update one state.</p></div>
+  <div class="prose">
+    <p>A Recurrent Neural Network processes a sequence one time step at a time. At step <code>t</code> it receives the current input vector <code>x<sub>t</sub></code> and the previous hidden state <code>h<sub>t&minus;1</sub></code>, and combines them into a new hidden state <code>h<sub>t</sub></code>. A simplified form:</p>
+  </div>
+  <div class="eq" role="math" aria-label="h t equals phi of W x h times x t plus W h h times h t minus 1 plus b h"><i>h</i><sub><i>t</i></sub> = &phi;(<i>W</i><sub><i>xh</i></sub> <i>x</i><sub><i>t</i></sub> + <i>W</i><sub><i>hh</i></sub> <i>h</i><sub><i>t</i>&minus;1</sub> + <i>b</i><sub><i>h</i></sub>)</div>
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><i>x<sub>t</sub></i></th><td>Representation of the current token (for example a Word2Vec vector or a learned embedding).</td></tr>
+      <tr><th scope="row"><i>h<sub>t&minus;1</sub></i></th><td>Memory carried from the previous step.</td></tr>
+      <tr><th scope="row"><i>W<sub>xh</sub></i></th><td>Input-to-hidden weight matrix.</td></tr>
+      <tr><th scope="row"><i>W<sub>hh</sub></i></th><td>Hidden-to-hidden recurrent weight matrix.</td></tr>
+      <tr><th scope="row"><i>b<sub>h</sub></i></th><td>Bias.</td></tr>
+      <tr><th scope="row">&phi;</th><td>Activation function, often <code>tanh</code> in a vanilla RNN.</td></tr>
+    </tbody></table></div>
+  <div class="prose">
+    <p>The same matrices are reused at every time step. This is <strong>parameter sharing</strong>. It allows the network to process variable-length sequences while keeping the parameter count independent of sequence length.</p>
+    <p><strong>Unrolling through time.</strong> We draw the same recurrent cell repeated for token 1, token 2, token 3, and so on. These are not separate models; they are the same cell applied repeatedly.</p>
+    <h3 style="font-size:1.3rem;margin:1.4em 0 .5em">State-flow walkthrough</h3>
+    <p>For the headline &ldquo;India wins today&rdquo;: read <code>India</code> and update the hidden state to <code>h1</code>; read <code>wins</code> together with <code>h1</code> to get <code>h2</code>; read <code>today</code> together with <code>h2</code> to get <code>h3</code>; then use the final state (or another pooled representation) to predict the category. Step through a tiny version below.</p>
+  </div>
+  <div class="lab" id="rnnLab"></div>
+  <div class="call warn"><strong class="t">A summary, not a transcript</strong><p>The hidden state is a learned summary, not a perfect transcript of every earlier token. Vanilla RNNs can struggle to preserve information across long sequences; the next session introduces LSTMs and GRUs to address long-term dependency challenges.</p></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Types of RNN arrangements</h3>
+  <div class="lab" id="archLab"></div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/129/original/download_%2829%29.png?1795581646" alt="Illustration of an unrolled recurrent network" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+</section>
+
+<!-- 4 -->
+<section class="s" id="s4" data-title="RNN architecture">
+  <div class="s-head"><span class="n">4</span><h2>RNN architecture: inputs, parameters and hidden states</h2><p>Shapes first, then the classifier on top.</p></div>
+  <div class="prose">
+    <p>Let a token be represented by a vector of dimension <code>d</code> and let the hidden state have dimension <code>h</code>.</p>
+  </div>
+  <div class="lab" id="shapeLab"></div>
+  <div class="prose">
+    <p>For a batch of sequences, a leading batch dimension is added. The hidden state is initialized (commonly to zeros) at the beginning of each independent sequence. For a many-to-one classifier, the final hidden state is sent to a classification layer:</p>
+  </div>
+  <div class="eq" role="math" aria-label="y hat equals softmax of W h y times h T plus b y">&ycirc; = softmax(<i>W</i><sub><i>hy</i></sub> <i>h</i><sub><i>T</i></sub> + <i>b</i><sub><i>y</i></sub>)</div>
+  <p class="eqs"><b>T</b> is the final time step. Softmax converts class scores into a probability distribution over categories. The recurrent cell's weights are shared across time: the hidden state changes at each step, but the learned parameters are not recreated for each word.</p>
+  <div class="call warn"><strong class="t">Check the framework's convention</strong><p>With embedding size 100 and hidden size 64, <code>W<sub>xh</sub></code> is (64, 100) and <code>W<sub>hh</sub></code> is (64, 64) under the convention used above. Some libraries store transposed matrices internally.</p></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Check yourself: architecture and hidden states</h3>
+  <div class="acc">
+    <details><summary>What are the two inputs used to calculate the next hidden state at time step t?</summary><div class="ans"><p>The current input vector and the previous hidden state.</p></div></details>
+    <details><summary>Why are the recurrent weights shared across time steps?</summary><div class="ans"><p>The same transition function is applied repeatedly as the sequence is processed.</p></div></details>
+  </div>
+  <div class="quiz" data-quiz="q2"></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">AI activity: architecture detective</h3>
+  <div class="prose"><p>Verify the dimensions yourself by matrix multiplication. Ask the AI to show the shape of every term in the equation, and reject any answer whose dimensions do not align.</p></div>
+  <div class="promptbox"><div class="ph"><span>Prompt 2</span><button class="btn ghost" type="button" data-copy="p2">Copy prompt</button></div><pre id="p2">A vanilla RNN receives token vectors of size 100 and uses a hidden state of size 64. Using the convention h_t = tanh(W_xh x_t + W_hh h_(t-1) + b), state the shapes of both weight matrices and explain why the same matrices are reused at every time step.</pre></div>
+</section>
+
+<!-- 5 -->
+<section class="s" id="s5" data-title="Training an RNN">
+  <div class="s-head"><span class="n">5</span><h2>Training an RNN: forward pass, loss and BPTT</h2><p>How errors reach the shared weights.</p></div>
+  <div class="two3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <div><span class="mark">1</span><h4>Forward propagation</h4><p>Initialize the hidden state. Read tokens in order and compute each new hidden state. Produce class scores from the final state. Apply softmax to obtain class probabilities.</p></div>
+    <div><span class="mark">2</span><h4>Loss</h4><p>For a single-label multi-class problem, categorical cross-entropy compares the predicted distribution with the true one-hot label. A lower loss means more probability on the correct class.</p></div>
+    <div><span class="mark">3</span><h4>BPTT</h4><p>The network is unrolled across time. Gradients flow backward through the unrolled graph, so the shared recurrent weights are updated from errors on the sequence prediction.</p></div>
+  </div>
+  <div class="lab" id="lossLab"></div>
+  <div class="prose">
+    <h3 style="font-size:1.3rem;margin:1.4em 0 .5em">Many-to-one</h3>
+    <p>A whole text is read as a sequence, then one category is predicted. This is the architecture used in the hands-on task.</p>
+    <h3 style="font-size:1.3rem;margin:1.4em 0 .5em">Vanishing and exploding gradients</h3>
+    <p>A vanilla RNN can face vanishing or exploding gradients, especially across long sequences. Repeated multiplication through time can make gradients shrink, which makes long-range dependencies hard to learn. Gradient clipping can help with exploding gradients; gated architectures such as LSTM and GRU are designed to manage longer dependencies better.</p>
+  </div>
+  <div class="lab" id="gradLab"></div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/130/original/download_%2830%29.png?1795581684" alt="Illustration of backpropagation through time" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Check yourself: training and BPTT</h3>
+  <div class="acc">
+    <details><summary>What does Backpropagation Through Time do?</summary><div class="ans"><p>It propagates gradients backward through the unrolled sequence to update recurrent parameters.</p></div></details>
+    <details><summary>Why can gradients become very small in a vanilla RNN?</summary><div class="ans"><p>Repeated multiplication through time can cause gradients to shrink, making long-range dependencies difficult to learn.</p></div></details>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="s" id="s6" data-title="Other RNN architectures">
+  <div class="s-head"><span class="n">6</span><h2>Other RNN architectures</h2><p>Many outputs, and two directions.</p></div>
+  <div class="cmp">
+    <div><h4>Multi-output / many-to-many</h4><p>Instead of one final class for the whole sequence, the model emits an output at each time step. This suits sequence labelling such as POS tagging and named-entity recognition. Depending on the task, inputs and outputs may be aligned one-to-one across time or have different sequence lengths.</p></div>
+    <div><h4>Bidirectional</h4><p>A forward RNN reads left to right; a backward RNN reads right to left. Their representations are combined, so each position can use context from before and after it.</p></div>
+  </div>
+  <div class="call warn"><strong class="t">When bidirectional is not an option</strong><p>It is useful when the full sequence is available before prediction, such as offline text tagging. It is not appropriate for strict real-time prediction if future tokens are not yet available.</p></div>
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Design</th><th>Answers the question</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Many-to-one</th><td>What is this headline about?</td></tr>
+      <tr><th scope="row">Many-to-many</th><td>What label belongs to each token?</td></tr>
+      <tr><th scope="row">Bidirectional</th><td>What is each position, given context from both directions?</td></tr>
+    </tbody></table></div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/255/131/original/download_%2831%29.png?1795581723" alt="Illustration of many-to-many and bidirectional RNNs" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <div class="acc">
+    <details><summary>What is the main difference between a many-to-one and a many-to-many RNN?</summary><div class="ans"><p>Many-to-one produces one output for the sequence; many-to-many can produce outputs at multiple time steps.</p></div></details>
+    <details><summary>Why can a bidirectional RNN use context from both sides of a token?</summary><div class="ans"><p>It processes the sequence in forward and backward directions.</p></div></details>
+  </div>
+  <div class="quiz" data-quiz="q3"></div>
+</section>
+
+<!-- 7 -->
+<section class="s" id="s7" data-title="Code: BBC News classifier">
+  <div class="s-head"><span class="n">7</span><h2>Code implementation: classifying BBC News with PyTorch</h2><p>A many-to-one <code>nn.RNN</code>, from raw text to a saved model.</p></div>
+  <div class="prose">
+    <p>The model reads a news text as a sequence of words and predicts its category. The workflow has nine steps; select one to see what it does and what the lesson printed.</p>
+  </div>
+  <div class="lab" id="flowLab"></div>
+  <div class="call warn"><strong class="t">Texts here are articles, and only their start is used</strong><p>The lesson calls the inputs &ldquo;headlines&rdquo;, but in the BBC data each <code>text</code> is a news article. The code keeps only the first 20 tokens (<code>MAX_LEN = 20</code>), so the model effectively reads the opening of each article.</p></div>
+
+  <h3 id="s71" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Load, clean and inspect</h3>
+  <div class="prose">
+    <p>Instead of uploading a CSV, the notebook downloads the dataset directly from Hugging Face with the <code>datasets</code> library, combines the available splits into one DataFrame, keeps <code>text</code> and <code>label_text</code> (renamed <code>category</code>), and removes missing and duplicate articles. A supervised model needs input text with correct category labels, and this dataset provides both.</p>
+  </div>
+  <details class="code"><summary>View the code: load the dataset</summary>
+<pre>%pip -q install datasets pandas
+
+from datasets import load_dataset
+import pandas as pd
+
+bbc_dataset = load_dataset("SetFit/bbc-news")
+
+frames = []
+for split_name in bbc_dataset.keys():
+    frames.append(bbc_dataset[split_name].to_pandas())
+
+df = pd.concat(frames, ignore_index=True)
+df = df[["text", "label_text"]].copy()
+df = df.rename(columns={"label_text": "category"})
+
+df = df.dropna(subset=["text", "category"])
+df["text"] = df["text"].astype(str)
+df["category"] = df["category"].astype(str)
+df = df.drop_duplicates(subset=["text"]).reset_index(drop=True)
+
+print("Dataset loaded successfully!")
+print("Total articles:", len(df))
+print("\nCategory distribution:")
+print(df["category"].value_counts())
+display(df.head())</pre>
+    <div class="res"><b>Output printed in the lesson</b>Dataset loaded successfully!
+Total articles: 2126
+
+Category distribution:
+category
+sport            504
+business         503
+politics         403
+entertainment    369
+tech             347
+
+                                                text       category
+0  wales want rugby league training wales could f...          sport
+1  china aviation seeks rescue deal scandal-hit j...       business
+2  rock band u2 break ticket record u2 have smash...  entertainment
+3  markets signal brazilian recovery the brazilia...       business
+4  tough rules for ringtone sellers firms that fl...           tech</div>
+  </details>
+  <div class="lab" id="distLab"></div>
+  <div class="prose">
+    <p>Cleaning lowercases the text, replaces anything other than letters, digits and whitespace with a space, and collapses extra whitespace. For a production pipeline, consider whether punctuation, numbers, named entities or casing carry useful signals before removing them. After cleaning, all 2,126 rows remained, with 0 missing values.</p>
+  </div>
+  <details class="code"><summary>View the code: clean the text</summary>
+<pre>def clean_text(text):
+    text = str(text).lower()
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+df = df.dropna(subset=["text", "category"]).drop_duplicates(subset=["text"]).copy()
+df["clean_text"] = df["text"].apply(clean_text)
+df = df[df["clean_text"].str.len() > 0].reset_index(drop=True)
+
+print("Rows after cleaning:", len(df))
+print("Categories:", sorted(df["category"].unique()))
+print("Missing values:\n", df[["clean_text", "category"]].isna().sum())</pre>
+    <div class="res"><b>Output printed in the lesson</b>Rows after cleaning: 2126
+Categories: ['business', 'entertainment', 'politics', 'sport', 'tech']
+Missing values:
+ clean_text    0
+category      0</div>
+  </details>
+  <div class="quiz" data-quiz="q4"></div>
+
+  <h3 id="s73" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Split before fitting any preprocessing</h3>
+  <div class="prose">
+    <p>A stratified split keeps the category proportions the same in the training and test partitions (25% held out). For a real news dataset, also consider a time-based split if the goal is to predict future headlines: random splitting can overestimate performance when near-duplicate stories appear in both partitions.</p>
+  </div>
+  <div class="lab" id="splitLab"></div>
+  <details class="code"><summary>View the code: stratified split</summary>
+<pre>X_train_text, X_test_text, y_train_text, y_test_text = train_test_split(
+    df["clean_text"].tolist(),
+    df["category"].tolist(),
+    test_size=0.25,
+    random_state=SEED,
+    stratify=df["category"]
+)
+print("Train size:", len(X_train_text), "| Test size:", len(X_test_text))
+print("Train distribution:", Counter(y_train_text))
+print("Test distribution:", Counter(y_test_text))</pre>
+    <div class="res"><b>Output printed in the lesson</b>Train size: 1594 | Test size: 532
+Train distribution: Counter({'sport': 378, 'business': 377, 'politics': 302, 'entertainment': 277, 'tech': 260})
+Test distribution: Counter({'sport': 126, 'business': 126, 'politics': 101, 'entertainment': 92, 'tech': 87})</div>
+  </details>
+
+  <h3 id="s74" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Vocabulary, token IDs and padding</h3>
+  <div class="prose">
+    <p>The vocabulary is a word-to-integer mapping built from the <strong>training</strong> text only, capped at 5,000 entries. Two are reserved: <code>&lt;PAD&gt;</code> = 0 and <code>&lt;UNK&gt;</code> = 1, the latter for any word not in the vocabulary. Every sequence is truncated to 20 tokens (keeping the first 20) and padded with zeros at the end, so examples can be batched; the original length is kept so padding can be ignored later.</p>
+  </div>
+  <div class="lab" id="padLab"></div>
+  <details class="code"><summary>View the code: vocabulary and encoding</summary>
+<pre>import torch
+from torch.utils.data import TensorDataset, DataLoader
+
+torch.manual_seed(SEED)
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+MAX_WORDS = 5000
+MAX_LEN = 20
+PAD_TOKEN = "&lt;PAD&gt;"
+UNK_TOKEN = "&lt;UNK&gt;"
+PAD_ID = 0
+UNK_ID = 1
+
+# Build the vocabulary using training text only to avoid test leakage.
+word_counts = Counter()
+for text in X_train_text:
+    word_counts.update(text.split())
+
+word_to_id = {PAD_TOKEN: PAD_ID, UNK_TOKEN: UNK_ID}
+for word, _ in word_counts.most_common(MAX_WORDS - len(word_to_id)):
+    if word not in word_to_id:
+        word_to_id[word] = len(word_to_id)
+
+def encode_text(text):
+    ids = [word_to_id.get(token, UNK_ID) for token in text.split()]
+    ids = ids[:MAX_LEN]
+    original_length = max(1, len(ids))
+    padded = ids + [PAD_ID] * (MAX_LEN - len(ids))
+    return padded, original_length</pre>
+    <div class="res"><b>Output printed in the lesson</b>PyTorch: 2.14.1+cpu
+Device: cpu
+Vocabulary size: 5000
+
+Padded train shape: (1594, 20)
+Padded test shape: (532, 20)
+Example token IDs: [1131, 1, 162, 3456, 219, 729, 679, 377, 1131, 20, 740, 206, 8, 155, 3456, 4, 1, 4998, 5, 2873]
+Example sequence length: 20</div>
+  </details>
+  <div class="acc">
+    <details><summary>Why do we pad token sequences to a common length?</summary><div class="ans"><p>To create batches of consistently shaped tensors for model processing.</p></div></details>
+    <details><summary>Why should the vocabulary be built using training text only?</summary><div class="ans"><p>To avoid leaking information from the held-out test set into preprocessing.</p></div></details>
+  </div>
+
+  <h3 id="s75" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Encode the labels</h3>
+  <div class="prose">
+    <p>A multi-class classifier with softmax produces one probability per category. <code>LabelEncoder</code> maps category names to integer IDs in alphabetical order.</p>
+  </div>
+  <div class="lab" id="labLab"></div>
+  <div class="call warn"><strong class="t">Wording mismatch in the lesson</strong><p>The lesson text says categorical cross-entropy expects one-hot labels and mentions <code>to_categorical</code>. The PyTorch code does not one-hot encode: it passes integer class IDs, which <code>nn.CrossEntropyLoss</code> accepts directly (it combines log-softmax and negative log-likelihood).</p></div>
+  <details class="code"><summary>View the code: label encoding</summary>
+<pre>label_encoder = LabelEncoder()
+y_train_int = label_encoder.fit_transform(y_train_text)
+y_test_int = label_encoder.transform(y_test_text)
+
+num_classes = len(label_encoder.classes_)
+y_train_tensor = torch.tensor(y_train_int, dtype=torch.long)
+y_test_tensor = torch.tensor(y_test_int, dtype=torch.long)</pre>
+    <div class="res"><b>Output printed in the lesson</b>Class order: ['business', 'entertainment', 'politics', 'sport', 'tech']
+Integer label example: 3</div>
+  </details>
+
+  <h3 id="s76" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Define the many-to-one <code>nn.RNN</code></h3>
+  <div class="prose">
+    <p><code>Embedding</code> maps token IDs to dense vectors. <code>nn.RNN</code> reads the sequence and returns the final hidden representation. A dropout layer and a linear layer then predict one category for the complete text. Training uses Adam, <code>nn.CrossEntropyLoss</code>, accuracy as the metric, and early stopping that restores the best weights.</p>
+  </div>
+  <div class="lab" id="modelLab"></div>
+  <details class="code"><summary>View the code: the model</summary>
+<pre>import torch.nn as nn
+from torch.nn.utils.rnn import pack_padded_sequence
+
+class HeadlineRNN(nn.Module):
+    def __init__(self, vocab_size, embedding_dim, hidden_dim, num_classes, padding_idx=PAD_ID):
+        super().__init__()
+        self.embedding = nn.Embedding(
+            num_embeddings=vocab_size,
+            embedding_dim=embedding_dim,
+            padding_idx=padding_idx
+        )
+        self.rnn = nn.RNN(
+            input_size=embedding_dim,
+            hidden_size=hidden_dim,
+            batch_first=True,
+            nonlinearity="tanh"
+        )
+        self.dropout = nn.Dropout(0.2)
+        self.classifier = nn.Linear(hidden_dim, num_classes)
+
+    def forward(self, token_ids, lengths):
+        embedded = self.embedding(token_ids)
+        packed = pack_padded_sequence(
+            embedded,
+            lengths.cpu(),
+            batch_first=True,
+            enforce_sorted=False
+        )
+        _, hidden = self.rnn(packed)
+        final_hidden = hidden[-1]
+        logits = self.classifier(self.dropout(final_hidden))
+        return logits
+
+EMBED_DIM = 32
+HIDDEN_DIM = 32
+model = HeadlineRNN(
+    vocab_size=len(word_to_id),
+    embedding_dim=EMBED_DIM,
+    hidden_dim=HIDDEN_DIM,
+    num_classes=num_classes
+).to(DEVICE)</pre>
+    <div class="res"><b>Output printed in the lesson</b>HeadlineRNN(
+  (embedding): Embedding(5000, 32, padding_idx=0)
+  (rnn): RNN(32, 32, batch_first=True)
+  (dropout): Dropout(p=0.2, inplace=False)
+  (classifier): Linear(in_features=32, out_features=5, bias=True)
+)
+Trainable parameters: 162277</div>
+  </details>
+
+  <h3 id="s77" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Train the model</h3>
+  <div class="prose">
+    <p>A validation set (20% of the training data, stratified) is split off so the held-out test set stays untouched. Batches of 8 give 160 training batches and 40 validation batches. Each batch runs a forward pass, computes the loss, backpropagates, clips the gradient norm to 1.0, and takes an Adam step with learning rate 0.001. Training stops when validation loss has not improved for 4 epochs (<code>PATIENCE = 4</code>), then the best weights are restored.</p>
+    <p>Because this is a small demonstration run, results may vary and overfitting is likely. The goal is to understand the end-to-end workflow, not to claim production-quality performance.</p>
+  </div>
+  <div class="lab" id="trainLab"></div>
+  <details class="code"><summary>View the code: data loaders and training loop</summary>
+<pre>train_idx, val_idx = train_test_split(
+    np.arange(len(X_train_tensor)),
+    test_size=0.2,
+    random_state=SEED,
+    stratify=y_train_int
+)
+
+train_dataset = TensorDataset(X_train_tensor[train_idx], train_lengths[train_idx], y_train_tensor[train_idx])
+val_dataset = TensorDataset(X_train_tensor[val_idx], train_lengths[val_idx], y_train_tensor[val_idx])
+
+BATCH_SIZE = 8
+train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
+val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False)
+
+criterion = nn.CrossEntropyLoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+
+EPOCHS = 30
+PATIENCE = 4
+best_val_loss = float("inf")
+best_state = None
+epochs_without_improvement = 0
+
+for epoch in range(EPOCHS):
+    model.train()
+    for tokens, lengths, labels in train_loader:
+        tokens, labels = tokens.to(DEVICE), labels.to(DEVICE)
+        optimizer.zero_grad()
+        logits = model(tokens, lengths)
+        loss = criterion(logits, labels)
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        optimizer.step()
+    val_loss, val_acc = evaluate_loader(val_loader)
+
+    if val_loss &lt; best_val_loss:
+        best_val_loss = val_loss
+        best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        epochs_without_improvement = 0
+    else:
+        epochs_without_improvement += 1
+        if epochs_without_improvement &gt;= PATIENCE:
+            print("Early stopping triggered.")
+            break
+
+if best_state is not None:
+    model.load_state_dict(best_state)</pre>
+    <div class="res"><b>Output</b>Training batches: 160
+Validation batches: 40
+(epoch log: see the training explorer above)</div>
+  </details>
+  <div class="acc">
+    <details><summary>What is the purpose of a validation set during training?</summary><div class="ans"><p>It helps monitor generalization and guide choices such as early stopping without using the final test set.</p></div></details>
+  </div>
+
+  <h3 id="s78" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Evaluate on the test set</h3>
+  <div class="prose">
+    <p>The trained model is evaluated once on the untouched test set. The classification report gives precision, recall and F1 for each category.</p>
+  </div>
+  <div class="lab" id="repLab"></div>
+  <details class="code"><summary>View the code: test evaluation and confusion matrix</summary>
+<pre>test_dataset = TensorDataset(X_test_tensor, test_lengths, y_test_tensor)
+test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False)
+
+model.eval()
+all_predictions, all_targets = [], []
+with torch.no_grad():
+    for tokens, lengths, labels in test_loader:
+        logits = model(tokens.to(DEVICE), lengths)
+        all_predictions.extend(logits.argmax(dim=1).cpu().numpy())
+        all_targets.extend(labels.numpy())
+
+y_pred = np.array(all_predictions)
+y_true = np.array(all_targets)
+
+print("Test accuracy:", round(accuracy_score(y_true, y_pred), 3))
+print(classification_report(y_true, y_pred, labels=list(range(num_classes)),
+      target_names=label_encoder.classes_, zero_division=0))
+
+cm = confusion_matrix(y_true, y_pred, labels=list(range(num_classes)))
+plt.imshow(cm)  # with axis labels and per-cell counts</pre>
+  </details>
+  <div class="prose">
+    <p>A confusion matrix shows the counts of correct and incorrect predictions for each actual and predicted class, so you can see which categories the classifier mixes up.</p>
+  </div>
+  <figure class="fig"><img src="https://d2beiqkhq929f0.cloudfront.net/public_assets/assets/000/256/609/original/img3.png?1796106633" alt="Confusion matrix of the RNN classifier on the test set" loading="lazy" onerror="this.closest('figure').remove()"></figure>
+  <div class="acc">
+    <details><summary>What does a confusion matrix help us inspect?</summary><div class="ans"><p>It shows the counts of correct and incorrect predictions for each actual and predicted class.</p></div></details>
+  </div>
+
+  <h3 id="s79" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Try new texts</h3>
+  <div class="prose">
+    <p>A model can return probabilities that look confident even when the input is unfamiliar. Always inspect the text, class probabilities and test-set performance before trusting a prediction. These are the four examples the lesson tried:</p>
+  </div>
+  <div class="lab" id="predLab"></div>
+  <details class="code"><summary>View the code: prediction helper</summary>
+<pre>def predict_headline(headline):
+    cleaned = clean_text(headline)
+    row, length = encode_text(cleaned)
+    tokens = torch.tensor([row], dtype=torch.long, device=DEVICE)
+    lengths = torch.tensor([length], dtype=torch.long)
+
+    model.eval()
+    with torch.no_grad():
+        logits = model(tokens, lengths)
+        probabilities = torch.softmax(logits, dim=1)[0].cpu().numpy()
+
+    order = np.argsort(probabilities)[::-1]
+    return [(label_encoder.classes_[i], float(probabilities[i])) for i in order]</pre>
+  </details>
+
+  <h3 id="s710" style="max-width:var(--prose);font-size:1.4rem;margin:1.8em 0 .5em">Save and reload</h3>
+  <div class="prose">
+    <p>The PyTorch checkpoint stores learned weights and model configuration. The vocabulary and label encoder are saved separately so inference uses the same token-to-ID and class mappings. Reloading rebuilds the model from the checkpoint's saved sizes, loads the weights, and switches to evaluation mode.</p>
+  </div>
+  <div class="cmp">
+    <div><h4>Checkpoint (<code>bbc_headline_rnn_pytorch.pt</code>)</h4><p>Model weights (<code>model_state_dict</code>), vocabulary size, embedding dimension, hidden dimension, number of classes, class names.</p></div>
+    <div><h4>Preprocessor (<code>headline_preprocessor_pytorch.pkl</code>)</h4><p>The word-to-ID vocabulary, the label encoder, the maximum length (20) and the pad and unknown IDs.</p></div>
+  </div>
+  <details class="code"><summary>View the code: save and reload</summary>
+<pre>import pickle
+
+MODEL_PATH = "bbc_headline_rnn_pytorch.pt"
+PREPROCESSOR_PATH = "headline_preprocessor_pytorch.pkl"
+
+torch.save({
+    "model_state_dict": model.state_dict(),
+    "vocab_size": len(word_to_id),
+    "embedding_dim": EMBED_DIM,
+    "hidden_dim": HIDDEN_DIM,
+    "num_classes": num_classes,
+    "class_names": list(label_encoder.classes_)
+}, MODEL_PATH)
+
+with open(PREPROCESSOR_PATH, "wb") as f:
+    pickle.dump({
+        "word_to_id": word_to_id,
+        "label_encoder": label_encoder,
+        "max_len": MAX_LEN,
+        "pad_id": PAD_ID,
+        "unk_id": UNK_ID
+    }, f)
+
+checkpoint = torch.load(MODEL_PATH, map_location=DEVICE, weights_only=False)
+reloaded_model = HeadlineRNN(
+    vocab_size=checkpoint["vocab_size"],
+    embedding_dim=checkpoint["embedding_dim"],
+    hidden_dim=checkpoint["hidden_dim"],
+    num_classes=checkpoint["num_classes"]
+).to(DEVICE)
+reloaded_model.load_state_dict(checkpoint["model_state_dict"])
+reloaded_model.eval()</pre>
+    <div class="res"><b>Output printed in the lesson</b>Saved: bbc_headline_rnn_pytorch.pt headline_preprocessor_pytorch.pkl
+Reloaded PyTorch model successfully.
+Output classes: ['business', 'entertainment', 'politics', 'sport', 'tech']</div>
+  </details>
+</section>
+
+<!-- 8 -->
+<section class="s" id="s8" data-title="Wrap-up and next session">
+  <div class="s-head"><span class="n">8</span><h2>Wrap-up: what did Maya build?</h2><p>A many-to-one RNN pipeline, end to end.</p></div>
+  <ol class="can">
+    <li>Clean text and inspect class balance.</li>
+    <li>Split data into training and test sets.</li>
+    <li>Convert tokens to integer IDs and pad sequences.</li>
+    <li>Embed tokens and pass them through a PyTorch <code>nn.RNN</code>.</li>
+    <li>Use the final hidden representation to predict a category.</li>
+    <li>Train with Adam and cross-entropy, using early stopping.</li>
+    <li>Evaluate with accuracy, a classification report and a confusion matrix.</li>
+    <li>Save and reload the model together with its preprocessing artifacts.</li>
+  </ol>
+  <div class="call warn"><strong class="t">Limits to remember</strong><p>A vanilla RNN may struggle with long-range dependencies and vanishing gradients. A small demonstration dataset cannot support strong generalization claims. The next lesson explores LSTMs and GRUs, which use gates to better preserve useful information over longer sequences.</p></div>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Core takeaways</h3>
+  <ul class="tasks">
+    <li>Text is sequential; word order can change meaning.</li>
+    <li>An RNN updates a hidden state as it reads each token.</li>
+    <li>The recurrent weights are shared across time steps.</li>
+    <li>BPTT sends gradients backward through the unrolled sequence.</li>
+    <li>Many-to-one supports classification; multi-output and bidirectional designs support other sequence tasks.</li>
+    <li>Vanilla RNNs have limitations on long dependencies, motivating gated architectures.</li>
+  </ul>
+  <h3 style="max-width:var(--prose);font-size:1.3rem;margin:1.6em 0 .5em">Further reading</h3>
+  <ul class="tasks">
+    <li>Elman (1990), <em>Finding Structure in Time</em>: foundational simple recurrent networks.</li>
+    <li>Hochreiter &amp; Schmidhuber (1997), <em>Long Short-Term Memory</em>: gated memory architecture.</li>
+    <li>Cho et al. (2014), <em>Learning Phrase Representations using RNN Encoder&ndash;Decoder for Statistical Machine Translation</em>: GRU-related work.</li>
+    <li>Goodfellow, Bengio &amp; Courville, <em>Deep Learning</em>, sequence modelling chapter.</li>
+  </ul>
+  <div class="next">
+    <h3>Next: remembering the long story, LSTMs and GRUs for news summarization</h3>
+    <p>Today's vanilla RNN carried a hidden state from one word to the next, but important information can fade across long sequences. Next, Maya must summarize full news articles in under 60 words. We will study LSTM and GRU gates, encoder&ndash;decoder architectures, and how gated memory helps preserve long-term dependencies.</p>
+    <p class="q">If a headline is only five words long, a vanilla RNN may be enough. What changes when the input becomes a multi-paragraph article and the model must preserve details from its beginning?</p>
+    <div class="tiles"><span class="tile">LSTM</span><span class="tile">GRU</span><span class="tile">Encoder&ndash;decoder</span><span class="tile">Summarization</span></div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer class="site"><div class="in"><b>Natural Language Processing 6 post read</b><span>Memory for machines: recurrent neural networks for text classification in PyTorch</span></div></footer>
+
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+function el(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  if(attrs)for(const k in attrs){
+    const v=attrs[k]; if(v==null||v===false)continue;
+    if(k==="class")n.className=v; else if(k==="html")n.innerHTML=v;
+    else if(k.startsWith("on"))n.addEventListener(k.slice(2),v);
+    else if(k==="style")n.style.cssText=v; else n.setAttribute(k,v===true?"":v);
+  }
+  kids.flat().forEach(c=>{if(c==null||c===false)return;n.append(c.nodeType?c:document.createTextNode(c))});
+  return n;
+}
+const SVGNS="http://www.w3.org/2000/svg";
+function sv(tag,attrs,...kids){const n=document.createElementNS(SVGNS,tag);if(attrs)for(const k in attrs)if(attrs[k]!=null)n.setAttribute(k,attrs[k]);kids.flat().forEach(c=>{if(c!=null)n.append(c.nodeType?c:document.createTextNode(c))});return n}
+const MINUS="−";
+function fmt(n,d){let s=n.toFixed(d);if(/^-0(\.0*)?$/.test(s))s=s.slice(1);return s.replace("-",MINUS)}
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), norm=a=>Math.sqrt(dot(a,a));
+const cosv=(a,b)=>{const n=norm(a)*norm(b);return n?dot(a,b)/n:0};
+function mean(rows){return rows[0].map((_,j)=>rows.reduce((s,r)=>s+r[j],0)/rows.length)}
+
+/* ---------- shared helpers ---------- */
+function labShell(host,title,sub){
+  host.append(el("header",null,el("b",null,title),el("span",null,sub)));
+  const body=el("div",{class:"body"});host.append(body);return body;
+}
+function chipsRow(list,onPick,label){
+  const w=el("div",{class:"chips",role:"group","aria-label":label||"Examples"});
+  list.forEach(([name,val],i)=>{const b=el("button",{type:"button",class:"chip","aria-pressed":"false"},name);b.onclick=()=>{$$(".chip",w).forEach(x=>x.setAttribute("aria-pressed",x===b));onPick(val)};w.append(b)});
+  return w;
+}
+function seg(items,cur,onPick,label){
+  const w=el("div",{class:"seg",role:"group","aria-label":label});
+  items.forEach(([k,t])=>{const b=el("button",{type:"button","aria-pressed":k===cur?"true":"false"},t);b.onclick=()=>{$$("button",w).forEach(x=>x.setAttribute("aria-pressed",x===b));onPick(k)};w.append(b)});
+  return w;
+}
+function slider(id,label,min,max,step,val,onInput,show){
+  const out=el("output",{for:id},show?show(val):String(val));
+  const inp=el("input",{type:"range",id,min,max,step,value:val});
+  inp.addEventListener("input",()=>{const v=parseFloat(inp.value);out.textContent=show?show(v):String(v);onInput(v)});
+  return {row:el("div",{class:"sl"},el("label",{for:id},label),inp,out),inp,out};
+}
+function makePlot(o){
+  const {w=460,h=340,l=48,r=20,t=16,b=44}=o;
+  const X=x=>l+(x-o.xr[0])/(o.xr[1]-o.xr[0])*(w-l-r), Y=y=>h-b-(y-o.yr[0])/(o.yr[1]-o.yr[0])*(h-t-b);
+  const svg=sv("svg",{viewBox:`0 0 ${w} ${h}`,class:"plot",role:"img","aria-label":o.label});
+  o.xt.forEach(v=>{svg.append(sv("line",{x1:X(v),x2:X(v),y1:t,y2:h-b,class:"gr"}),sv("text",{x:X(v),y:h-b+16,"text-anchor":"middle"},String(v).replace("-",MINUS)))});
+  o.yt.forEach(v=>{svg.append(sv("line",{x1:l,x2:w-r,y1:Y(v),y2:Y(v),class:"gr"}),sv("text",{x:l-8,y:Y(v)+4,"text-anchor":"end"},String(v).replace("-",MINUS)))});
+  if(o.xr[0]<=0&&o.xr[1]>=0)svg.append(sv("line",{x1:X(0),x2:X(0),y1:t,y2:h-b,class:"ax"}));
+  if(o.yr[0]<=0&&o.yr[1]>=0)svg.append(sv("line",{x1:l,x2:w-r,y1:Y(0),y2:Y(0),class:"ax"}));
+  svg.append(sv("text",{x:(l+w-r)/2,y:h-8,"text-anchor":"middle"},o.xl),sv("text",{x:14,y:(t+h-b)/2,"text-anchor":"middle",transform:`rotate(-90 14 ${(t+h-b)/2})`},o.yl));
+  return {svg,X,Y};
+}
+
+/* ---------- nav + scrollspy ---------- */
+const secs=$$("section.s[data-title]");
+secs.forEach(s=>{
+  $("#railList").append(el("li",null,el("a",{href:"#"+s.id,"data-t":s.id},s.dataset.title)));
+  $("#mtocList").append(el("li",null,el("a",{href:"#"+s.id,onclick:()=>{$(".mtoc details").open=false}},s.dataset.title)));
+});
+const links=$$("#railList a");
+function spy(){
+  let cur=null;const y=window.scrollY+window.innerHeight*0.3;
+  secs.forEach(s=>{if(s.offsetTop<=y)cur=s.id});
+  links.forEach(a=>a.getAttribute("data-t")===cur?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"));
+  const m=$("main"),h=m.offsetHeight-window.innerHeight;
+  $("#progBar").style.width=Math.max(0,Math.min(100,(window.scrollY-m.offsetTop)/Math.max(1,h)*100))+"%";
+}
+window.addEventListener("scroll",spy,{passive:true});window.addEventListener("resize",spy);spy();
+
+
+/* ---------- shared: bag-of-words comparison ---------- */
+function words(t){return (t.toLowerCase().match(/[\p{L}\p{N}']+/gu)||[])}
+function bag(ws){const m={};ws.forEach(w=>m[w]=(m[w]||0)+1);return m}
+function sameBag(a,b){const A=bag(a),B=bag(b),k=Object.keys(A);return k.length===Object.keys(B).length&&k.every(x=>A[x]===B[x])}
+function bowCompare(host,s1,s2,presets,dark){
+  const a=el("input",{type:"text","aria-label":"Sentence A",value:s1}),b=el("input",{type:"text","aria-label":"Sentence B",value:s2});
+  const out=el("div",{role:"status"});
+  const lbl=(t,i)=>el("label",{style:dark?"display:block;font:600 .85rem var(--sans);color:var(--sage);margin-bottom:5px":null,class:dark?null:"f"},t,i);
+  const head=dark?el("div",{class:"hero-grid"},el("div",null,lbl("Sentence A"),a),el("div",null,lbl("Sentence B"),b)):el("div",null,lbl("Sentence A"),a,el("div",{style:"height:10px"}),lbl("Sentence B"),b);
+  host.append(head,el("div",{style:"margin-top:10px"},chipsRow(presets,([x,y])=>{a.value=x;b.value=y;draw()},"Example pairs")),out);
+  const col=txt=>el("div",{class:"tiles",style:"display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"},txt);
+  function draw(){
+    const A=words(a.value),B=words(b.value),bA=bag(A),bB=bag(B),sb=sameBag(A,B),so=A.join(" ")===B.join(" ");
+    const keys=[...new Set([...Object.keys(bA),...Object.keys(bB)])].sort();
+    const mk=(bg)=>col(keys.filter(k=>bg[k]).map(k=>el("span",{class:"tile"+(bA[k]===bB[k]?" keep":" warn")},k+(bg[k]>1?" ×"+bg[k]:""))));
+    const sty=dark?"color:#E6E8EB":"color:var(--ink-2)";
+    out.replaceChildren(
+      el("p",{style:`margin:16px 0 0;font:700 .88rem var(--sans);${sty}`},"Bag of words, sentence A (word counts, order discarded)"),mk(bA),
+      el("p",{style:`margin:12px 0 0;font:700 .88rem var(--sans);${sty}`},"Bag of words, sentence B"),mk(bB),
+      el("div",{class:"kpi",style:dark?"color:#fff":""},
+        el("div",null,el("b",{style:dark?"color:#fff":""},sb?"Identical":"Different"),el("small",{style:dark?"color:#D5D8DC":""},"what a bag-of-words model sees")),
+        el("div",null,el("b",{style:dark?"color:#fff":""},so?"Same order":"Different order"),el("small",{style:dark?"color:#D5D8DC":""},"what a sequence model can see"))),
+      el("p",{class:dark?"":"mini",style:dark?"margin:8px 0 0;font:1rem var(--serif);color:#fff":""},sb&&!so?"Same words, same counts, different order: the two bags cannot be told apart, yet the meanings differ.":sb&&so?"The sentences are the same.":"The word counts differ, so even a bag-of-words model can tell these apart."));
+  }
+  a.addEventListener("input",draw);b.addEventListener("input",draw);draw();
+}
+bowCompare($("#heroLab"),"Dog bites man","Man bites dog",[["Dog bites man","Man bites dog"],["The team defeated the champion","The champion defeated the team"],["India wins today","Today India wins"]].map(p=>[p[0]+" / "+p[1].split(" ").slice(0,2).join(" ")+"…",[p[0],p[1]]]),true);
+(function(){const h=$("#bowLab");const b=labShell(h,"Same bag, different meaning","Type two sentences and compare");bowCompare(b,"The team defeated the champion","The champion defeated the team",[["Dog bites man / Man bites dog",["Dog bites man","Man bites dog"]],["Team / champion",["The team defeated the champion","The champion defeated the team"]],["Different words",["Markets hit a new high","Markets fall to a new low"]]])})();
+
+/* ---------- section 1: accuracy trap ---------- */
+(function(){
+  const b=labShell($("#accLab"),"The accuracy trap","A model that always answers “Business”");
+  let p=80;const out=el("div",{role:"status"});
+  const s=slider("ap","Share of Business headlines",20,95,1,p,v=>{p=v;draw()},v=>v+"%");
+  b.append(s.row,out,el("p",{class:"mini"},"Assumption for this lab: the other four categories (sport, politics, entertainment, tech) split the remaining share equally. F1 for a class is 2·precision·recall/(precision+recall)."));
+  function draw(){
+    const q=p/100,rest=(1-q)/4,f1=2*q/(1+q),macro=f1/5;
+    const row=(n,sh,rec,f)=>el("tr",null,el("th",{scope:"row"},n),el("td",null,fmt(sh*100,1)+"%"),el("td",null,rec),el("td",null,f));
+    out.replaceChildren(el("div",{class:"kpi"},el("div",null,el("b",null,fmt(q*100,0)+"%"),el("small",null,"accuracy of “always Business”")),el("div",null,el("b",null,fmt(macro,3)),el("small",null,"macro-F1 of the same model")),el("div",null,el("b",null,"4 of 5"),el("small",null,"categories never predicted"))),
+      el("div",{class:"tw",style:"margin:12px 0 0"},el("table",{class:"tbl"},el("thead",null,el("tr",null,["Category","Share of data","Recall","F1"].map(h=>el("th",{scope:"col"},h)))),el("tbody",null,row("business",q,"1.00",fmt(f1,2)),["sport","politics","entertainment","tech"].map(c=>row(c,rest,"0.00","0.00"))))));
+  }
+  draw();
+})();
+
+/* ---------- section 3: toy RNN ---------- */
+const TOY={emb:{india:[1,0],wins:[0,1],today:[.5,.5],dog:[1,0],bites:[0,1],man:[-1,0]},Wx:[[1,.3],[-.4,.9]],Wh:[[.6,-.5],[.4,.7]],b:[0,0]};
+function toyRun(ws){let h=[0,0];const rows=[];ws.forEach(w=>{const x=TOY.emb[w];const z=[0,1].map(i=>TOY.Wx[i][0]*x[0]+TOY.Wx[i][1]*x[1]+TOY.Wh[i][0]*h[0]+TOY.Wh[i][1]*h[1]+TOY.b[i]);const nh=z.map(Math.tanh);rows.push({w,x,hp:h,z,h:nh});h=nh});return rows}
+(function(){
+  const b=labShell($("#rnnLab"),"A tiny RNN, one step at a time","Two-dimensional toy: hand-picked weights, not trained");
+  const inp=el("input",{type:"text",id:"rtxt",value:"india wins today","aria-label":"Words to read"});
+  let t=3;const out=el("div"),stepper=el("div",{class:"chips"});
+  b.append(el("label",{class:"f",for:"rtxt"},"Words (from: "+Object.keys(TOY.emb).join(", ")+")"),inp,
+    chipsRow([["india wins today","india wins today"],["dog bites man","dog bites man"],["man bites dog","man bites dog"]],v=>{inp.value=v;t=99;draw()},"Examples"),stepper,out,
+    el("p",{class:"mini"},"Each hidden-state value is tanh(Wₓₕ x + Wₕₕ h₍prev₎ + b) with b = 0, using the same two small matrices at every step. These weights are invented to show the mechanics; a trained network learns its own."));
+  const mat=m=>"["+m.map(r=>"["+r.map(v=>fmt(v,1)).join(", ")+"]").join(", ")+"]";
+  function bars(h){return el("div",{style:"display:grid;gap:4px;min-width:150px"},h.map((v,i)=>el("div",{style:"display:grid;grid-template-columns:34px 1fr 52px;gap:6px;align-items:center;font:.82rem var(--mono)"},el("span",null,"h["+i+"]"),el("div",{style:"position:relative;height:14px;background:var(--sand);border-radius:3px",role:"img","aria-label":`h[${i}] = ${fmt(v,3)}`},el("i",{style:`position:absolute;top:0;bottom:0;${v>=0?"left:50%":"right:50%"};width:${Math.abs(v)*50}%;background:${v>=0?"var(--forest)":"var(--amber)"}`}),el("i",{style:"position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:var(--ink)"})),el("span",null,(v>=0?"▲ ":"▼ ")+fmt(Math.abs(v),2)))))}
+  function draw(){
+    const ws=words(inp.value),known=ws.filter(w=>w in TOY.emb),unk=ws.filter(w=>!(w in TOY.emb)),rows=toyRun(known);
+    t=Math.max(0,Math.min(t,rows.length));
+    stepper.replaceChildren(el("button",{type:"button",class:"btn ghost",disabled:t<=0,onclick:()=>{t--;draw()}},"◀ Previous"),el("button",{type:"button",class:"btn",disabled:t>=rows.length,onclick:()=>{t++;draw()}},"Read next word ▶"),el("span",{style:"font:.9rem var(--sans);margin-left:8px",role:"status"},rows.length?`Step ${t} of ${rows.length}`:"Type known words"));
+    const kids=[];
+    if(unk.length)kids.push(el("p",{class:"hint"},"Not in the toy vocabulary, so skipped: "+unk.join(", ")));
+    kids.push(el("div",{class:"tw",style:"margin:12px 0 0"},el("table",{class:"tbl"},el("thead",null,el("tr",null,["Step","Word read","Input x","Previous state h(t−1)","New state h(t)"].map(h=>el("th",{scope:"col"},h)))),
+      el("tbody",null,el("tr",{style:t===0?"outline:3px solid var(--forest)":""},el("td",null,"0"),el("td",null,"(start)"),el("td",null,"—"),el("td",null,"—"),el("td",{class:"m"},"[0, 0] (initialized to zeros)")),
+        rows.map((r,i)=>el("tr",{style:i+1===t?"outline:3px solid var(--forest);outline-offset:-3px":i+1>t?"opacity:.45":""},el("td",null,String(i+1)),el("td",null,r.w),el("td",{class:"m"},"["+r.x.map(v=>fmt(v,1)).join(", ")+"]"),el("td",{class:"m"},"["+r.hp.map(v=>fmt(v,3)).join(", ")+"]"),el("td",{class:"m"},"["+r.h.map(v=>fmt(v,3)).join(", ")+"]")))))));
+    const cur=t===0?[0,0]:rows[t-1].h;
+    kids.push(el("div",{style:"margin-top:12px"},el("b",{style:"font:700 .9rem var(--sans)"},"Hidden state after step "+t),bars(cur)));
+    if(rows.length>1){
+      const rev=toyRun(known.slice().reverse()),fin=rows[rows.length-1].h,fr=rev[rev.length-1].h;
+      kids.push(el("div",{class:"call",style:"margin-top:14px"},el("strong",{class:"t"},"Same words, reversed order"),el("p",null,"Final state for “"+known.join(" ")+"”: ",el("b",null,"["+fin.map(v=>fmt(v,3)).join(", ")+"]"),". For “"+known.slice().reverse().join(" ")+"”: ",el("b",null,"["+fr.map(v=>fmt(v,3)).join(", ")+"]"),". A bag of words cannot tell these apart; the recurrent state can.")));
+    }
+    out.replaceChildren(...kids);
+  }
+  inp.addEventListener("input",()=>{t=99;draw()});draw();
+})();
+
+/* ---------- section 3: architecture explorer ---------- */
+(function(){
+  const b=labShell($("#archLab"),"RNN arrangements","Pick one to see where inputs and outputs sit");
+  const out=el("div");let cur="m2o";
+  const info={o2o:["One-to-one","One input, one output. An ordinary fixed-input classification illustration."],m2o:["Many-to-one","A sequence of words produces one class label. This is today's headline classifier."],m2m:["Many-to-many","A sequence produces outputs across time steps, as in sequence tagging."],bi:["Bidirectional","The sequence is processed in both directions and the contextual information is combined."]};
+  b.append(seg([["o2o","One-to-one"],["m2o","Many-to-one"],["m2m","Many-to-many"],["bi","Bidirectional"]],cur,k=>{cur=k;draw()},"RNN arrangement"),out);
+  function draw(){
+    const n=cur==="o2o"?1:4,W=560,gap=cur==="o2o"?0:130,x0=cur==="o2o"?W/2:(W-gap*(n-1))/2,X=i=>x0+i*gap;
+    const svg=sv("svg",{viewBox:"0 0 560 330",class:"tree",role:"img","aria-label":info[cur][0]+": "+info[cur][1]});
+    svg.append(sv("defs",null,sv("marker",{id:"ah",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:7,markerHeight:7,orient:"auto-start-reverse"},sv("path",{d:"M0 0L10 5L0 10z",fill:"#484E57"}))));
+    const arrow=(x1,y1,x2,y2,c)=>svg.append(sv("line",{x1,y1,x2,y2,stroke:c||"#484E57","stroke-width":2.5,"marker-end":"url(#ah)"}));
+    const box=(x,y,t,cls)=>{svg.append(sv("rect",{x:x-30,y:y-18,width:60,height:36,rx:7,fill:cls==="h"?"#F2DADB":cls==="y"?"#A3161F":cls==="g"?"#DDE0E4":"#F8F9FA",stroke:cls==="y"?"#5C0E15":"#484E57","stroke-width":2}),sv("text",{x,y:y+5,"text-anchor":"middle",style:`font-size:13px;font-weight:700;fill:${cls==="y"?"#fff":"#1B1E23"}`},t))};
+    const yH=cur==="bi"?150:165,yB=cur==="bi"?215:null;
+    for(let i=0;i<n;i++){
+      box(X(i),295,n===1?"x":"x"+(i+1),"x");arrow(X(i),277,X(i),yH+(yB?64:20)+(yB?0:0)- (yB?0:0));
+    }
+    // hidden rows
+    for(let i=0;i<n;i++){box(X(i),yH,n===1?"h":"h"+(i+1),"h");if(yB)box(X(i),yB,"h′"+(i+1),"g");if(i<n-1){arrow(X(i)+30,yH,X(i+1)-34,yH);if(yB)arrow(X(i+1)-30,yB,X(i)+34,yB)}}
+    // outputs
+    const outs=cur==="m2o"?[n-1]:cur==="o2o"?[0]:[...Array(n).keys()];
+    outs.forEach(i=>{box(X(i),45,n===1?"y":"y"+(i+1),"y");arrow(X(i),yH-20,X(i),65)});
+    if(yB){[...Array(n).keys()].forEach(i=>arrow(X(i)+22,yB-20,X(i)+22,yH+22,"#484E57"))}
+    svg.append(sv("text",{x:8,y:150,style:"font-size:12px;fill:#484E57"},""));
+    out.replaceChildren(el("div",{style:"margin-top:12px"},svg),el("p",{style:"margin:8px 0 0;font:1rem var(--sans)",role:"status"},el("b",null,info[cur][0]+": "),info[cur][1]),
+      el("p",{class:"mini"},cur==="bi"?"Light grey boxes (h′) are the backward RNN reading right to left; its states are combined with the forward states at each position.":"Input x at the bottom, hidden state h in the middle, output y at the top. The same cell is reused at every step."));
+  }
+  draw();
+})();
+
+/* ---------- section 4: shapes ---------- */
+(function(){
+  const b=labShell($("#shapeLab"),"Shapes and parameters","Change d, h and the number of classes");
+  const st={d:100,h:64,C:5,T:20};const out=el("div",{role:"status"});
+  [["d","Token vector size d",2,300,1],["h","Hidden size h",2,256,1],["C","Number of classes C",2,10,1],["T","Sequence length T",1,100,1]].forEach(([k,l,mn,mx,sp])=>b.append(slider("sh_"+k,l,mn,mx,sp,st[k],v=>{st[k]=v;draw()}).row));
+  b.append(out);
+  function draw(){
+    const {d,h,C,T}=st,rows=[["Wₓₕ","input-to-hidden",`(${h}, ${d})`,h*d],["Wₕₕ","hidden-to-hidden",`(${h}, ${h})`,h*h],["bₕ","hidden bias",`(${h},)`,h],["hₜ","hidden state (not a parameter)",`(${h},)`,0],["Wₕᵧ","hidden-to-output",`(${C}, ${h})`,C*h],["bᵧ","output bias",`(${C},)`,C]];
+    const total=rows.reduce((s,r)=>s+r[3],0);
+    out.replaceChildren(el("div",{class:"tw",style:"margin:10px 0 0"},el("table",{class:"tbl"},el("thead",null,el("tr",null,["Symbol","Role","Shape","Parameters"].map(x=>el("th",{scope:"col"},x)))),el("tbody",null,rows.map(r=>el("tr",null,el("th",{scope:"row"},r[0]),el("td",null,r[1]),el("td",{class:"m"},r[2]),el("td",{class:"m"},r[3]?r[3].toLocaleString("en-US"):"—")))))),
+      el("div",{class:"kpi"},el("div",null,el("b",null,total.toLocaleString("en-US")),el("small",null,"parameters, with the same total for any sequence length (T = "+T+")")),el("div",null,el("b",null,`(${h}, ${d}) · (${d},) → (${h},)`),el("small",null,"Wₓₕ xₜ: the dimensions line up"))));
+  }
+  draw();
+})();
+
+/* ---------- section 5: cross-entropy ---------- */
+const CLS=["business","entertainment","politics","sport","tech"];
+(function(){
+  const b=labShell($("#lossLab"),"From class scores to loss","Softmax, then categorical cross-entropy");
+  const z=[0,0,0,0,0];let tr=3;const out=el("div",{role:"status"});
+  const sel=el("select",{id:"trueC","aria-label":"True class"},CLS.map((c,i)=>el("option",{value:i},c)));sel.value=tr;sel.onchange=()=>{tr=+sel.value;draw()};
+  CLS.forEach((c,i)=>b.append(slider("lz"+i,"Score for "+c,-4,4,.1,0,v=>{z[i]=v;draw()},v=>fmt(v,1)).row));
+  b.append(el("div",{class:"chips"},el("label",{for:"trueC",style:"font:600 .9rem var(--sans)"},"True class"),sel),out);
+  function draw(){
+    const m=Math.max(...z),e=z.map(v=>Math.exp(v-m)),s=e.reduce((a,c)=>a+c,0),p=e.map(v=>v/s),L=-Math.log(p[tr]);
+    out.replaceChildren(el("div",{class:"bars",style:"margin-top:10px"},CLS.map((c,i)=>el("div",{class:"bar",style:"grid-template-columns:110px 1fr 90px"},el("span",{class:"t",style:i===tr?"font-weight:800;color:var(--forest)":""},(i===tr?"✔ ":"")+c),el("div",{class:"tr",role:"img","aria-label":c+" probability "+fmt(p[i]*100,1)+" percent"},el("i",{style:`width:${p[i]*100}%`})),el("span",{class:"n"},fmt(p[i]*100,1)+"%")))),
+      el("div",{class:"kpi"},el("div",null,el("b",null,fmt(L,4)),el("small",null,"loss = −ln(probability of the true class)"))),
+      el("p",{class:"mini"},"With all scores equal, each class gets 20% and the loss is ln 5 ≈ 1.609. In the lesson's run the first-epoch training loss was 1.6469, close to that starting point. Raising the true class's score lowers the loss."));
+  }
+  draw();
+})();
+
+/* ---------- section 5: gradient shrink ---------- */
+(function(){
+  const b=labShell($("#gradLab"),"Repeated multiplication through time","A one-number illustration of vanishing and exploding gradients");
+  const st={g:.8,T:20};const out=el("div",{role:"status"});
+  b.append(slider("gg","Per-step gradient factor",.5,1.5,.01,st.g,v=>{st.g=v;draw()},v=>fmt(v,2)).row,slider("gT","Sequence length T",1,50,1,st.T,v=>{st.T=v;draw()}).row,out,
+    el("p",{class:"mini"},"A real RNN multiplies matrices, not a single number, so this is only the intuition: a factor below 1 shrinks the signal at every step, and a factor above 1 grows it. Clipping the gradient norm (the lesson uses max_norm=1.0) caps the exploding case."));
+  function draw(){
+    const {g,T}=st,val=Math.pow(g,T),P=makePlot({w:520,h:280,l:56,r:16,t:12,b:36,xr:[0,50],yr:[-8,8],xt:[0,10,20,30,40,50],yt:[-8,-4,0,4,8],xl:"steps back through time",yl:"log₁₀ of gradient size",label:"Gradient size after repeated multiplication, on a log scale"});
+    const clamp=v=>Math.max(-8,Math.min(8,v));let d="";for(let t=0;t<=T;t++){d+=(t?"L":"M")+P.X(t)+" "+P.Y(clamp(t*Math.log10(g)))+" "}
+    P.svg.append(sv("line",{x1:P.X(0),x2:P.X(50),y1:P.Y(0),y2:P.Y(0),stroke:"#2F343B","stroke-dasharray":"6 4","stroke-width":1.5}),sv("path",{d,fill:"none",stroke:"#A3161F","stroke-width":3}),sv("circle",{cx:P.X(T),cy:P.Y(clamp(T*Math.log10(g))),r:6,fill:"#A3161F"}));
+    const msg=Math.abs(g-1)<.005?"A factor of 1 keeps the signal the same size.":g<1?"Shrinking: early tokens barely influence the update, so long-range dependencies are hard to learn.":"Growing: updates can blow up, which gradient clipping helps contain.";
+    out.replaceChildren(P.svg,el("div",{class:"kpi"},el("div",null,el("b",null,val<1e-4||val>1e4?val.toExponential(2):fmt(val,4)),el("small",null,`${fmt(g,2)}^${T}`)),g>1?el("div",null,el("b",null,"1.0"),el("small",null,"size after clipping the norm to 1.0")):null),el("p",{style:"margin:6px 0 0;font:1rem var(--sans)"},msg));
+  }
+  draw();
+})();
+
+/* ---------- section 7: workflow stepper ---------- */
+(function(){
+  const b=labShell($("#flowLab"),"Nine steps from data to saved model","Select a step");
+  const S=[
+    ["Load and inspect","Download BBC News from Hugging Face, combine the splits, keep text and category, drop missing and duplicate articles.",[["2,126","articles"],["5","categories"]],"#s71"],
+    ["Clean and check balance","Lowercase, strip punctuation, collapse whitespace; count articles per category.",[["2,126","rows after cleaning"],["0","missing values"]],"#s71"],
+    ["Split","Stratified 75/25 train/test split so category proportions are preserved.",[["1,594","train"],["532","test"]],"#s73"],
+    ["Vocabulary and IDs","Build a word-to-ID map from the training text only (5,000 entries including PAD and UNK) and convert each text to IDs.",[["5,000","vocabulary size"]],"#s74"],
+    ["Pad and truncate","Keep the first 20 tokens, pad with zeros, and record the original length.",[["(1594, 20)","padded train shape"],["(532, 20)","padded test shape"]],"#s74"],
+    ["Encode labels","Map category names to integer IDs with LabelEncoder.",[["0–4","class IDs"]],"#s75"],
+    ["Define and train nn.RNN","Embedding, RNN, dropout and a linear layer; Adam, cross-entropy, gradient clipping, early stopping.",[["162,277","trainable parameters"],["17","epochs run (of 30)"]],"#s76"],
+    ["Evaluate","Accuracy, classification report and confusion matrix on the untouched test set.",[["0.468","test accuracy"]],"#s78"],
+    ["Save and reload","Save the checkpoint and the preprocessing artifacts, then restore them to verify.",[["2","files saved"]],"#s710"]];
+  let cur=0;const tabs=el("div",{class:"ptabs",role:"tablist","aria-label":"Workflow steps"}),pane=el("div",{class:"ppane",role:"tabpanel",id:"fpane"});
+  S.forEach((s,i)=>tabs.append(el("button",{type:"button",role:"tab",id:"ft"+i,"aria-selected":i===0?"true":"false","aria-controls":"fpane",onclick:()=>{cur=i;draw()}},(i+1)+". "+s[0])));
+  b.append(tabs,pane);
+  tabs.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){cur=(cur+(e.key==="ArrowRight"?1:S.length-1))%S.length;draw();$("#ft"+cur).focus()}});
+  function draw(){
+    $$("[role=tab]",tabs).forEach((t,i)=>{t.setAttribute("aria-selected",i===cur?"true":"false");t.tabIndex=i===cur?0:-1});
+    const s=S[cur];pane.replaceChildren(el("h3",null,s[0]),el("p",null,s[1]),el("div",{class:"kpi"},s[2].map(([n,l])=>el("div",null,el("b",null,n),el("small",null,l)))),el("p",{class:"mini"},el("a",{href:s[3]},"Jump to this part of the page")));
+  }
+  draw();
+})();
+
+/* ---------- section 7: class distribution ---------- */
+const DIST=[["sport",504,378,126],["business",503,377,126],["politics",403,302,101],["entertainment",369,277,92],["tech",347,260,87]];
+(function(){
+  const b=labShell($("#distLab"),"Category distribution","2,126 articles after de-duplication");
+  const tot=2126,mx=504;
+  b.append(el("div",{class:"bars"},DIST.map(([c,n])=>el("div",{class:"bar",style:"grid-template-columns:110px 1fr 120px"},el("span",{class:"t"},c),el("div",{class:"tr",role:"img","aria-label":c+": "+n+" articles"},el("i",{style:`width:${n/mx*100}%`})),el("span",{class:"n"},n+" ("+fmt(n/tot*100,1)+"%)")))),
+    el("p",{class:"mini"},"No category dominates: the largest (sport) is 23.7% of the data and the smallest (tech) is 16.3%. A model that always predicted the largest class would be right 23.7% of the time, which is the baseline to beat."));
+})();
+
+/* ---------- section 7: split ---------- */
+(function(){
+  const b=labShell($("#splitLab"),"Stratified split","Category proportions stay the same in every partition");
+  const out=el("div");let mode="tt";
+  b.append(seg([["tt","Train / test"],["tv","Training data → train / validation"]],mode,k=>{mode=k;draw()},"Split view"),out);
+  function draw(){
+    if(mode==="tt"){
+      out.replaceChildren(el("div",{class:"tw",style:"margin:12px 0 0"},el("table",{class:"tbl"},el("thead",null,el("tr",null,["Category","Train","Share of train","Test","Share of test"].map(h=>el("th",{scope:"col"},h)))),el("tbody",null,DIST.map(([c,n,a,t])=>el("tr",null,el("th",{scope:"row"},c),el("td",{class:"m"},String(a)),el("td",null,fmt(a/1594*100,1)+"%"),el("td",{class:"m"},String(t)),el("td",null,fmt(t/532*100,1)+"%"))),el("tr",null,el("th",{scope:"row"},"total"),el("td",{class:"m"},"1,594"),el("td",null,"100%"),el("td",{class:"m"},"532"),el("td",null,"100%"))))),
+        el("p",{class:"mini"},"The shares in the two partitions match to within a few tenths of a percentage point."));
+    }else{
+      out.replaceChildren(el("div",{class:"kpi",style:"margin-top:14px"},el("div",null,el("b",null,"1,594"),el("small",null,"training data")),el("div",null,el("b",null,"→ 1,275 + 319"),el("small",null,"train + validation (20% held out, stratified)")),el("div",null,el("b",null,"160 + 40"),el("small",null,"batches of 8, as printed"))),
+        el("p",{class:"mini"},"The 1,275 / 319 sizes are implied by the printed batch counts (160 and 40 batches of 8) and test_size=0.2. The 532-article test set is never used for choosing when to stop."));
+    }
+  }
+  draw();
+})();
+
+/* ---------- section 7: padding lab ---------- */
+function cleanText(t){return String(t).toLowerCase().replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim()}
+(function(){
+  const b=labShell($("#padLab"),"Clean, truncate, pad","The lesson's encode_text, shown with words instead of IDs");
+  const ta=el("textarea",{id:"ptxt",rows:3,"aria-label":"Text to encode"},"Markets hit a new high after investor optimism");
+  const out=el("div",{role:"status"});let L=20;
+  const s=slider("pl","MAX_LEN",5,40,1,L,v=>{L=v;draw()});
+  b.append(el("label",{class:"f",for:"ptxt"},"Text"),ta,chipsRow([["Short headline","Markets hit a new high after investor optimism"],["Rule check","Scandal-hit firms: rescue deal (2004)!"],["Long opening","the committee met on tuesday to discuss the proposal and after several hours of debate members agreed to postpone the final decision until the next meeting in the spring"]],v=>{ta.value=v;draw()},"Examples"),s.row,out);
+  function draw(){
+    const c=cleanText(ta.value),tk=c?c.split(" "):[],kept=tk.slice(0,L),len=Math.max(1,kept.length),pads=L-kept.length;
+    out.replaceChildren(el("p",{class:"mini",style:"margin:8px 0 4px"},"After clean_text: ",el("code",null,c||"(empty)")),
+      el("div",{class:"win",style:"margin-top:6px"},kept.map((w,i)=>el("span",{class:"tile keep"},el("small",{style:"font:.65rem var(--sans);display:block;opacity:.7"},String(i)),w)),Array.from({length:Math.max(0,pads)},(_,i)=>el("span",{class:"tile gone",title:"padding",style:"text-decoration:none"},el("small",{style:"font:.65rem var(--sans);display:block;opacity:.7"},String(kept.length+i)),"<PAD>")),tk.slice(L).map(w=>el("span",{class:"tile gone",title:"truncated"},"✕ "+w))),
+      el("div",{class:"kpi"},el("div",null,el("b",null,String(tk.length)),el("small",null,"tokens after cleaning")),el("div",null,el("b",null,String(len)),el("small",null,"original_length = max(1, tokens kept)")),el("div",null,el("b",null,String(Math.max(0,pads))),el("small",null,"<PAD> positions added")),el("div",null,el("b",null,String(Math.max(0,tk.length-L))),el("small",null,"tokens truncated from the end"))),
+      el("p",{class:"mini"},"Shaded tiles are kept tokens, dashed tiles are padding, and struck-through tiles are truncated. Out-of-vocabulary words would appear as <UNK> (ID 1) once IDs are looked up."));
+  }
+  ta.addEventListener("input",draw);draw();
+})();
+
+/* ---------- section 7: labels ---------- */
+(function(){
+  const b=labShell($("#labLab"),"Class IDs","LabelEncoder assigns IDs in alphabetical order");
+  const out=el("div",{role:"status"});let cur=3;
+  b.append(el("div",{class:"chips",role:"group","aria-label":"Pick a category"},CLS.map((c,i)=>el("button",{type:"button",class:"chip","aria-pressed":i===cur?"true":"false",onclick:e=>{cur=i;$$(".chip",b).forEach(x=>x.setAttribute("aria-pressed",x===e.currentTarget));draw()}},c))),out);
+  function draw(){out.replaceChildren(el("div",{class:"kpi"},el("div",null,el("b",null,String(cur)),el("small",null,"integer ID the code passes to the loss")),el("div",null,el("b",{style:"font-family:var(--mono);font-size:1.15rem"},"["+CLS.map((_,i)=>i===cur?1:0).join(", ")+"]"),el("small",null,"the one-hot form the lesson text mentions (not used in the code)"))),el("p",{class:"mini"},"The lesson's first training example has integer label 3, which is "+CLS[3]+", matching the first row shown in its table."))}
+  draw();
+})();
+
+/* ---------- section 7: model anatomy ---------- */
+(function(){
+  const b=labShell($("#modelLab"),"Model anatomy and parameter count","Defaults are the lesson's values");
+  const st={V:5000,d:32,h:32,C:5};const out=el("div",{role:"status"});
+  [["V","Vocabulary size",100,10000,100],["d","Embedding dimension",8,128,1],["h","Hidden dimension",8,128,1],["C","Classes",2,10,1]].forEach(([k,l,mn,mx,sp])=>b.append(slider("md_"+k,l,mn,mx,sp,st[k],v=>{st[k]=v;draw()},v=>v.toLocaleString("en-US")).row));
+  b.append(out);
+  function draw(){
+    const {V,d,h,C}=st,emb=V*d,rnn=h*d+h*h+2*h,lin=h*C+C,tot=emb+rnn+lin;
+    const lay=[["Token IDs","(B, 20)"],[`Embedding(${V}, ${d})`,`→ (B, 20, ${d})`],[`RNN(${d}, ${h})`,`final state → (B, ${h})`],["Dropout(0.2)",`(B, ${h})`],[`Linear(${h}, ${C})`,`logits → (B, ${C})`]];
+    const pr=(n,v)=>el("div",{class:"bar",style:"grid-template-columns:150px 1fr 90px"},el("span",{class:"t",style:"font-family:var(--sans)"},n),el("div",{class:"tr",role:"img","aria-label":n+": "+v.toLocaleString("en-US")},el("i",{style:`width:${Math.max(1,v/tot*100)}%`})),el("span",{class:"n"},v.toLocaleString("en-US")));
+    out.replaceChildren(el("div",{style:"display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:12px"},lay.flatMap((l,i)=>[el("div",{style:"border:1.5px solid var(--forest);border-radius:8px;background:var(--paper-2);padding:8px 12px;font:.85rem var(--sans);min-width:130px"},el("b",{style:"display:block;color:var(--deep)"},l[0]),el("span",{style:"font-family:var(--mono);font-size:.8rem"},l[1])),i<lay.length-1?el("span",{style:"align-self:center;font-size:1.3rem;color:var(--forest)","aria-hidden":"true"},"→"):null])),
+      el("p",{class:"mini"},"B is the batch size. The RNN is packed so padded positions are skipped, and its last hidden state (hidden[-1]) feeds the classifier."),
+      el("div",{class:"bars",style:"margin-top:8px"},pr("Embedding (V×d)",emb),pr("RNN (hd + hh + 2h)",rnn),pr("Linear (hC + C)",lin)),
+      el("div",{class:"kpi"},el("div",null,el("b",null,tot.toLocaleString("en-US")),el("small",null,tot===162277?"trainable parameters: matches the 162,277 the lesson printed":"trainable parameters"))),
+      el("p",{class:"mini"},"PyTorch's nn.RNN keeps two bias vectors (input and hidden), which is why the RNN count uses 2h. Almost all the parameters sit in the embedding table."));
+  }
+  draw();
+})();
+
+/* ---------- section 7: training explorer ---------- */
+const LOG=[[1.6469,.198,1.6048,.216],[1.5888,.268,1.5936,.229],[1.5551,.309,1.5861,.254],[1.5134,.341,1.5746,.254],[1.4396,.384,1.5459,.301],[1.3369,.453,1.4936,.348],[1.2106,.510,1.4528,.367],[1.1166,.560,1.4783,.370],[1.0205,.598,1.4206,.417],[.9183,.649,1.4315,.426],[.8286,.688,1.4153,.461],[.7215,.728,1.4194,.505],[.6439,.762,1.3838,.517],[.5663,.803,1.3930,.536],[.4765,.843,1.4228,.530],[.4202,.858,1.4276,.567],[.3692,.885,1.4664,.580]];
+(function(){
+  const b=labShell($("#trainLab"),"Training explorer","The 17 epochs the lesson printed");
+  let metric="loss",ep=17;const out=el("div");
+  const s=slider("tep","Epoch",1,17,1,ep,v=>{ep=v;draw()});
+  b.append(seg([["loss","Cross-entropy loss"],["acc","Accuracy"]],metric,k=>{metric=k;draw()},"Metric"),s.row,out);
+  function draw(){
+    const L=metric==="loss",ti=L?0:1,vi=L?2:3,rng=L?[0,1.8]:[0,1],P=makePlot({w:560,h:300,l:52,r:16,t:14,b:38,xr:[1,17],yr:rng,xt:[1,3,5,7,9,11,13,15,17],yt:L?[0,.3,.6,.9,1.2,1.5,1.8]:[0,.2,.4,.6,.8,1],xl:"epoch",yl:L?"loss":"accuracy",label:"Training and validation "+(L?"loss":"accuracy")+" per epoch"});
+    const path=(i,dash)=>{let d="";LOG.forEach((r,k)=>{d+=(k?"L":"M")+P.X(k+1)+" "+P.Y(Math.max(rng[0],Math.min(rng[1],r[i])))+" "});return sv("path",{d,fill:"none",stroke:dash?"#2F343B":"#A3161F","stroke-width":3,"stroke-dasharray":dash?"8 5":null})};
+    P.svg.append(sv("line",{x1:P.X(13),x2:P.X(13),y1:14,y2:262,stroke:"#5C0E15","stroke-width":1.5,"stroke-dasharray":"2 4"}),sv("text",{x:P.X(13)-4,y:28,"text-anchor":"end",style:"font-size:11px;fill:#5C0E15;font-weight:700"},"best validation loss (epoch 13), restored"),path(ti),path(vi,true));
+    LOG.forEach((r,k)=>{P.svg.append(sv("circle",{cx:P.X(k+1),cy:P.Y(Math.max(rng[0],Math.min(rng[1],r[ti]))),r:k+1===ep?6:3.5,fill:"#A3161F"}),sv("rect",{x:P.X(k+1)-(k+1===ep?5:3),y:P.Y(Math.max(rng[0],Math.min(rng[1],r[vi])))-(k+1===ep?5:3),width:k+1===ep?10:6,height:k+1===ep?10:6,fill:"#2F343B"}))});
+    P.svg.append(sv("line",{x1:P.X(ep),x2:P.X(ep),y1:14,y2:262,stroke:"#1B1E23","stroke-width":1}));
+    let best=Infinity,bad=0;for(let k=0;k<ep;k++){if(LOG[k][2]<best){best=LOG[k][2];bad=0}else bad++}
+    const r=LOG[ep-1];
+    out.replaceChildren(P.svg,el("div",{class:"legend2"},el("span",null,"● solid red: training"),el("span",null,"■ dashed graphite: validation")),
+      el("div",{class:"kpi",role:"status"},el("div",null,el("b",null,fmt(r[0],4)),el("small",null,"train loss, epoch "+ep)),el("div",null,el("b",null,fmt(r[2],4)),el("small",null,"validation loss")),el("div",null,el("b",null,fmt(r[1],3)),el("small",null,"train accuracy")),el("div",null,el("b",null,fmt(r[3],3)),el("small",null,"validation accuracy")),el("div",null,el("b",null,bad+" of 4"),el("small",null,"epochs without validation-loss improvement"))),
+      el("p",{class:"mini"},ep===17?"Epoch 17: four epochs in a row without a better validation loss than epoch 13, so early stopping triggered and the epoch-13 weights were restored. Training accuracy (0.885) is well above validation accuracy (0.580), a sign of overfitting.":"Validation loss keeps falling until epoch 13, then rises while training loss keeps falling. That widening gap is why early stopping watches validation loss."));
+  }
+  draw();
+})();
+
+/* ---------- section 7: report ---------- */
+(function(){
+  const b=labShell($("#repLab"),"Test-set classification report","As printed by the lesson; 532 test articles");
+  const R=[["business",.53,.63,.58,126],["entertainment",.53,.43,.48,92],["politics",.39,.52,.45,101],["sport",.50,.41,.45,126],["tech",.35,.28,.31,87]];
+  let m=3;const out=el("div");
+  b.append(seg([[1,"Precision"],[2,"Recall"],[3,"F1-score"]],m,k=>{m=k;draw()},"Metric shown in bars"),out);
+  function draw(){
+    out.replaceChildren(el("div",{class:"tw",style:"margin:12px 0 0"},el("table",{class:"tbl"},el("thead",null,el("tr",null,["Category","Precision","Recall","F1","Support","Bar"].map(h=>el("th",{scope:"col"},h)))),el("tbody",null,R.map(r=>el("tr",null,el("th",{scope:"row"},r[0]),el("td",{class:"m"},r[1].toFixed(2)),el("td",{class:"m"},r[2].toFixed(2)),el("td",{class:"m"},r[3].toFixed(2)),el("td",{class:"m"},String(r[4])),el("td",{style:"min-width:120px"},el("div",{class:"bar",style:"display:block"},el("div",{class:"tr",role:"img","aria-label":r[0]+" "+["","precision","recall","F1"][m]+" "+r[m].toFixed(2)},el("i",{style:`width:${r[m]*100}%`})))))),
+      el("tr",null,el("th",{scope:"row"},"accuracy"),el("td",null),el("td",null),el("td",{class:"m"},"0.47"),el("td",{class:"m"},"532"),el("td",null,"0.468 unrounded")),
+      el("tr",null,el("th",{scope:"row"},"macro avg"),el("td",{class:"m"},"0.46"),el("td",{class:"m"},"0.46"),el("td",{class:"m"},"0.45"),el("td",{class:"m"},"532"),el("td",null)),
+      el("tr",null,el("th",{scope:"row"},"weighted avg"),el("td",{class:"m"},"0.47"),el("td",{class:"m"},"0.47"),el("td",{class:"m"},"0.46"),el("td",{class:"m"},"532"),el("td",null))))),
+      el("div",{class:"kpi"},el("div",null,el("b",null,"0.468"),el("small",null,"test accuracy")),el("div",null,el("b",null,"0.237"),el("small",null,"accuracy of always predicting the largest class (126 of 532)")),el("div",null,el("b",null,"tech"),el("small",null,"weakest category (F1 0.31)"))),
+      el("p",{class:"mini"},"Roughly how many test articles each class got right (recall × support, rounded from the printed two-decimal recall): "+R.map(r=>r[0]+" ≈"+Math.round(r[2]*r[4])).join(", ")+". The lesson shows the full confusion matrix as a figure. With a small demonstration run, treat these numbers as a workflow illustration, not a benchmark."));
+  }
+  draw();
+})();
+
+/* ---------- section 7: predictions ---------- */
+(function(){
+  const b=labShell($("#predLab"),"Class probabilities for new texts","As printed by the lesson");
+  const P=[["India wins the cricket final after a close match",[["sport",.5192824602127075],["business",.30795717239379883],["politics",.15505079925060272],["tech",.012935228645801544],["entertainment",.004774328321218491]],"The top class is sport, which fits the text."],
+    ["Central bank announces a new interest rate decision",[["sport",.6422461867332458],["business",.29313597083091736],["politics",.046423573046922684],["tech",.013958211988210678],["entertainment",.0042360383085906506]],"A reader would likely expect business here, but sport ranks first and business second."],
+    ["Parliament approves the public transport bill",[["tech",.3163139522075653],["politics",.30807816982269287],["business",.3044550120830536],["sport",.04478078335523605],["entertainment",.026372030377388]],"Three classes sit within about 1.2 percentage points of each other, so the model is barely choosing."],
+    ["Researchers release a new artificial intelligence model",[["politics",.6931413412094116],["tech",.17314261198043823],["entertainment",.07068028301000595],["sport",.05759090930223465],["business",.00544482097029686]],"A reader would likely expect tech here, but politics ranks first with 69%."]];
+  const out=el("div",{role:"status"});
+  b.append(chipsRow(P.map((p,i)=>[p[0],i]),i=>draw(i),"Headline"),out);
+  function draw(i){
+    const [t,pr,note]=P[i];
+    out.replaceChildren(el("p",{style:"margin:14px 0 6px;font:700 1.05rem var(--serif)"},"“"+t+"”"),el("div",{class:"bars"},pr.map(([c,v],k)=>el("div",{class:"bar",style:"grid-template-columns:110px 1fr 70px"},el("span",{class:"t",style:k===0?"font-weight:800;color:var(--forest)":""},(k===0?"▶ ":"")+c),el("div",{class:"tr",role:"img","aria-label":c+" "+fmt(v*100,1)+" percent"},el("i",{style:`width:${v*100}%`})),el("span",{class:"n"},fmt(v*100,1)+"%")))),
+      el("p",{style:"margin:10px 0 0;font:1rem var(--sans)"},el("b",null,"Margin between first and second: "+fmt((pr[0][1]-pr[1][1])*100,1)+" points. "),note),
+      el("p",{class:"mini"},"With test accuracy of 0.468, confident-looking probabilities are not a guarantee. Inspect the text, the probabilities and the test-set performance before trusting a prediction."));
+  }
+  const first=$(".chip",b);first.click();
+})();
+
+/* ---------- quizzes ---------- */
+(function(){
+  const Q={
+    q1:{q:"Why can a bag-of-words MLP struggle with word order?",o:["It removes repeated words from every input sentence.","It processes tokens in reverse chronological order.","It records word occurrence without preserving sequence order.","It creates separate weights for every incoming token."],c:2,e:"Bag-of-words records word occurrence or frequency without preserving the original sequence, so differently ordered sentences can have identical representations. It can retain word frequencies, including repeated words; reversing token order is not a feature of it; and a standard bag-of-words representation does not create separate recurrent weights for individual tokens."},
+    q2:{q:"What information does an RNN hidden state carry?",o:["Information accumulated from previously processed tokens.","The complete dataset and its corresponding category labels.","The model's final prediction at every sequence position.","A separate set of weights for each incoming token."],c:0,e:"The hidden state carries information from previously processed tokens and is updated using the current input. It does not store the dataset or its labels, it represents sequence information rather than copying the final prediction, and recurrent weights are shared across time steps instead of being recreated for each token."},
+    q3:{q:"When is a bidirectional RNN especially useful?",o:["When the model must classify a word before later words arrive.","When only the total number of unique words is required.","When context from both earlier and later tokens is available.","When every sequence must be converted into an image first."],c:2,e:"A bidirectional RNN combines a forward pass and a backward pass. It can use both left and right context, which is valuable for offline sequence labelling when the complete input is available."},
+    q4:{q:"Why should category distribution be checked before training a classifier?",o:["To determine the number of tokens in each article.","To select the hidden dimension of the RNN.","To identify whether some categories have more examples.","To calculate the sequence length of every headline."],c:2,e:"Category distribution shows how many examples belong to each class and helps identify class imbalance. Token counts describe article length, hidden dimension is an architectural choice that cannot be read directly from class counts, and sequence length depends on the number of tokens, not on the label distribution."}
+  };
+  $$(".quiz[data-quiz]").forEach(host=>{
+    const d=Q[host.dataset.quiz],letters="ABCD";const fb=el("div",{class:"fb",role:"status"});const opts=[];
+    const body=el("div",{class:"qb"},el("p",{class:"q",html:d.q}));
+    d.o.forEach((t,i)=>{
+      const b=el("button",{type:"button",class:"opt"},el("span",{class:"mk","aria-hidden":"true"},letters[i]),el("span",{html:t}));
+      b.addEventListener("click",()=>{
+        opts.forEach((x,k)=>{x.disabled=true;if(k===d.c){x.classList.add("right");x.firstChild.textContent="✓"}});
+        if(i!==d.c){b.classList.add("wrong");b.firstChild.textContent="✕"}
+        const ok=i===d.c;
+        fb.replaceChildren(el("p",null,el("b",null,ok?"Correct. ":"Not quite. "),el("span",{html:(ok?"":"The answer is “"+d.o[d.c].replace(/<[^>]+>/g,"").replace(/[.]$/,"")+"”. ")+d.e})),
+          el("button",{class:"btn ghost",type:"button",onclick:()=>{opts.forEach((x,k)=>{x.disabled=false;x.classList.remove("right","wrong");x.firstChild.textContent=letters[k]});fb.classList.remove("show");fb.replaceChildren()}},"Try again"));
+        fb.classList.add("show");
+      });
+      opts.push(b);body.append(b);
+    });
+    body.append(fb);host.append(el("div",{class:"qh"},"Check your understanding"),body);
+  });
+})();
+
+/* ---------- copy buttons ---------- */
+$$("[data-copy]").forEach(b=>b.addEventListener("click",async()=>{
+  const t=$("#"+b.dataset.copy).textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(e){const r=document.createRange();r.selectNodeContents($("#"+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected, press copy"}
+  setTimeout(()=>b.textContent="Copy prompt",1800);
+}));
+})();
+
+</script>
+</body>
+</html>
